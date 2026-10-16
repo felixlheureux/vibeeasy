@@ -1,0 +1,646 @@
+// Image-owned foreground command controller. All control files live in a
+// root-only directory, outside customer source and the backup tree.
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { GUEST_GID, GUEST_UID } from "./guest-identity.mjs";
+
+const ROOT = "/run/vibeeasy-commands";
+const pause = () => new Promise((resolve) => setTimeout(resolve, 10));
+const validId = (value) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
+
+function readFile(file, limit = 16384) {
+  let fd;
+  try {
+    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size > limit)
+      throw Error("command_record_invalid");
+    const data = Buffer.alloc(stat.size);
+    fs.readSync(fd, data, 0, data.length, 0);
+    return data;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+function publish(dir, name, value) {
+  const temp = path.join(dir, `${name}-${process.pid}.tmp`);
+  fs.writeFileSync(temp, JSON.stringify(value), { mode: 0o600, flag: "wx" });
+  fs.renameSync(temp, path.join(dir, `${name}.json`));
+}
+function publishTerminal(dir, value) {
+  const temp = path.join(dir, `terminal-${process.pid}.tmp`);
+  const intent = read(dir, "intent");
+  fs.writeFileSync(
+    temp,
+    JSON.stringify({
+      startedAt: intent?.startedAt ?? Date.now(),
+      finishedAt: Date.now(),
+      exitCode: null,
+      signal: null,
+      ...value,
+    }),
+    { mode: 0o600, flag: "wx" },
+  );
+  try {
+    fs.linkSync(temp, path.join(dir, "terminal.json"));
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  } finally {
+    fs.unlinkSync(temp);
+  }
+}
+function read(dir, name) {
+  try {
+    return JSON.parse(readFile(path.join(dir, `${name}.json`)).toString());
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+function outputFile(dir, name, limit) {
+  try {
+    return readFile(path.join(dir, name), limit).toString("base64");
+  } catch (error) {
+    if (error.code === "ENOENT") return "";
+    throw error;
+  }
+}
+function observeTerminal(dir) {
+  try {
+    const value = read(dir, "terminal");
+    if (value === null) return { terminal: null };
+    if (
+      !["not_started", "exited", "timed_out", "cancelled", "unknown"].includes(
+        value.reason,
+      ) ||
+      !Number.isSafeInteger(value.startedAt) ||
+      !Number.isSafeInteger(value.finishedAt) ||
+      typeof value.truncated !== "boolean" ||
+      !(value.exitCode === null || Number.isSafeInteger(value.exitCode)) ||
+      !(value.signal === null || typeof value.signal === "string") ||
+      (value.reason === "not_started" && typeof value.cause !== "string")
+    )
+      throw Error("command_terminal_invalid");
+    return { terminal: value };
+  } catch (error) {
+    if (
+      !(error instanceof SyntaxError) &&
+      !["command_record_invalid", "command_terminal_invalid"].includes(
+        error.message,
+      )
+    )
+      throw error;
+    // Never consume malformed receipt bytes as outcome evidence. The protected
+    // kernel view remains independently observable, including after init died.
+    return { terminal: null, receiptError: error.code ?? error.name };
+  }
+}
+function command(argv, deadlineMs) {
+  const result = spawnSync(argv[0], argv.slice(1), {
+    env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
+    maxBuffer: 4096,
+    timeout: deadlineMs ? Math.max(1, deadlineMs - Date.now()) : 3000,
+    encoding: "utf8",
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw Error(`command_control_failed:${argv[0]}`);
+}
+function decide(dir, decision) {
+  const temp = path.join(dir, `decision-${process.pid}`);
+  fs.writeFileSync(temp, decision, { mode: 0o600, flag: "wx" });
+  try {
+    fs.linkSync(temp, path.join(dir, "decision"));
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  } finally {
+    fs.unlinkSync(temp);
+  }
+  return readFile(path.join(dir, "decision"), 32).toString();
+}
+function ownerDir(config) {
+  if (
+    !validId(config.token) ||
+    !validId(config.generation) ||
+    !validId(config.projectId) ||
+    !validId(config.ownerToken) ||
+    !validId(config.effectId)
+  )
+    throw Error("command_identity_invalid");
+  return `${ROOT}/${config.token}`;
+}
+function executableAbsent(config) {
+  const executable = config.argv[0];
+  const candidates = executable.includes("/")
+    ? [path.resolve(config.cwd, executable)]
+    : (config.env.PATH ?? "")
+        .split(":")
+        .map((part) => path.resolve(part || config.cwd, executable));
+  // Only a complete negative lookup establishes that nothing could launch.
+  if (candidates.length > 64) return false;
+  return candidates.every((candidate) => !fs.existsSync(candidate));
+}
+function guestEnvironment(env) {
+  return {
+    ...env,
+    HOME: "/home/vibeeasy",
+    XDG_CACHE_HOME: "/home/vibeeasy/.cache",
+    npm_config_cache: "/home/vibeeasy/.npm",
+    COREPACK_HOME: "/home/vibeeasy/.cache/node/corepack",
+  };
+}
+export function guestArgv() {
+  return [
+    `--reuid=${GUEST_UID}`,
+    `--regid=${GUEST_GID}`,
+    "--clear-groups",
+    "--bounding-set=-all",
+    "--inh-caps=-all",
+    "--ambient-caps=-all",
+    "--no-new-privs",
+    "--",
+    process.execPath,
+    "/opt/vibeeasy-runtime/guest-launcher.mjs",
+  ];
+}
+export function guestInput(config) {
+  return JSON.stringify({ ...config, env: guestEnvironment(config.env) });
+}
+export function launchGuest(config) {
+  const child = spawn("setpriv", guestArgv(), {
+    cwd: "/workspace",
+    env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
+    detached: true,
+    stdio: ["pipe", "pipe", "pipe", "pipe"],
+  });
+  const launched = new Promise((resolve, reject) => {
+    let bytes = Buffer.alloc(0);
+    child.once("error", reject);
+    child.stdin.once("error", reject);
+    child.stdio[3].on("error", reject);
+    child.stdio[3].on("data", (chunk) => {
+      if (bytes.length + chunk.length > 4096) {
+        reject(Error("guest_launch_record_too_large"));
+        return;
+      }
+      bytes = Buffer.concat([bytes, chunk]);
+    });
+    child.stdio[3].once("end", () => {
+      try {
+        const value = JSON.parse(bytes.toString("utf8"));
+        if (
+          value?.kind !== "launched" &&
+          !(value?.kind === "not_started" && typeof value.cause === "string")
+        )
+          throw Error("guest_launch_record_invalid");
+        resolve(value);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
+  void launched.catch(() => {});
+  child.stdin.end(guestInput(config));
+  return { child, launched };
+}
+export function prepareGuest(deadlineMs) {
+  // Source is materialized by root-owned native file/backup helpers. GNU chown
+  // operates on the exact image-owned roots and does not follow symlinks.
+  for (const directory of ["/workspace/project", "/workspace/.vibeeasy"]) {
+    if (fs.existsSync(directory))
+      command(
+        [
+          "chown",
+          "-R",
+          "--no-dereference",
+          "--from=0",
+          `${GUEST_UID}:${GUEST_GID}`,
+          "--",
+          directory,
+        ],
+        deadlineMs,
+      );
+  }
+}
+function inspect(dir, identity) {
+  const intent = read(dir, "intent");
+  if (
+    intent?.token !== identity.token ||
+    intent?.generation !== identity.generation ||
+    intent?.projectId !== identity.projectId ||
+    intent?.ownerToken !== identity.ownerToken ||
+    intent?.effectId !== identity.effectId
+  )
+    throw Error("command_identity_changed");
+  const record = read(dir, "record");
+  const terminal = observeTerminal(dir);
+  if (!record)
+    return {
+      activity: "unknown",
+      phase: "launching",
+      ...terminal,
+    };
+  if (
+    fs.statSync(path.join(dir, "pid")).ino !== record.namespaceInode ||
+    fs.statfsSync(path.join(dir, "proc")).type !== 0x9fa0
+  )
+    throw Error("command_namespace_changed");
+  const entries = fs.opendirSync(path.join(dir, "proc"));
+  let empty = true;
+  try {
+    for (
+      let entry = entries.readSync();
+      entry !== null;
+      entry = entries.readSync()
+    ) {
+      if (/^\d+$/.test(entry.name)) {
+        empty = false;
+        break;
+      }
+    }
+  } finally {
+    entries.closeSync();
+  }
+  let dead = false;
+  if (empty) {
+    const probe = spawnSync("nsenter", [`--pid=${dir}/pid`, "/bin/true"], {
+      env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
+      timeout: 3000,
+      maxBuffer: 4096,
+      encoding: "utf8",
+    });
+    if (probe.error) throw probe.error;
+    dead = probe.status === 1 && /Cannot allocate memory/.test(probe.stderr);
+  }
+  return {
+    activity: empty && dead ? "settled" : "active",
+    phase: record.phase,
+    ...terminal,
+  };
+}
+function result(dir, config, observed) {
+  const terminal = observed.terminal;
+  if (!terminal)
+    return {
+      kind: "result",
+      execution_id: config.token,
+      exit_code: -1,
+      stdout: outputFile(dir, "stdout", config.maxOutputBytes),
+      stderr: outputFile(dir, "stderr", config.maxOutputBytes),
+      timed_out: false,
+      truncated: false,
+      command_status: "unknown",
+      phase: observed.receiptError ? "receipt_invalid" : observed.phase,
+      local_activity: observed.activity,
+      execution_outcome: "unknown",
+    };
+  if (terminal.reason === "not_started")
+    return {
+      kind: "not_started",
+      execution_id: config.token,
+      reason: terminal.cause,
+    };
+  return {
+    kind: "result",
+    execution_id: config.token,
+    exit_code: terminal.exitCode ?? -1,
+    signal: terminal.signal ?? null,
+    stdout: outputFile(dir, "stdout", config.maxOutputBytes),
+    stderr: outputFile(dir, "stderr", config.maxOutputBytes),
+    timed_out: terminal.reason === "timed_out",
+    truncated: terminal.truncated,
+    command_status: terminal.reason,
+    phase: observed.phase,
+    local_activity: observed.activity,
+    execution_outcome:
+      observed.activity === "settled" &&
+      terminal.reason === "exited" &&
+      !terminal.streamError &&
+      terminal.pipesClosed
+        ? "completed"
+        : "unknown",
+  };
+}
+export async function foreground(config) {
+  const dir = ownerDir(config);
+  fs.mkdirSync(ROOT, { recursive: true, mode: 0o700 });
+  let created = false;
+  try {
+    fs.mkdirSync(dir, { mode: 0o700 });
+    created = true;
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  }
+  if (created) {
+    publish(dir, "intent", {
+      token: config.token,
+      generation: config.generation,
+      projectId: config.projectId,
+      ownerToken: config.ownerToken,
+      effectId: config.effectId,
+      operation: "runCommand",
+      startedAt: Date.now(),
+      deadlineMs: config.deadlineMs,
+    });
+    command(["mount", "--bind", dir, dir]);
+    command(["mount", "--make-private", dir]);
+    fs.writeFileSync(path.join(dir, "pid"), "", { mode: 0o600 });
+    fs.mkdirSync(path.join(dir, "proc"), { mode: 0o700 });
+    const child = spawn(
+      "unshare",
+      [
+        `--pid=${dir}/pid`,
+        "--fork",
+        process.execPath,
+        "/opt/vibeeasy-runtime/process-supervisor.mjs",
+        "command-init",
+      ],
+      {
+        cwd: "/workspace",
+        env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
+        stdio: ["pipe", "ignore", "pipe"],
+        detached: true,
+      },
+    );
+    child.stdin.end(JSON.stringify(config));
+    let launchError = "";
+    child.stderr.on("data", (chunk) => {
+      if (Buffer.byteLength(launchError) < 4096)
+        launchError += chunk.toString("utf8").slice(0, 4096);
+    });
+    child.once("error", (error) => {
+      publishTerminal(dir, {
+        reason: "not_started",
+        cause: error.code ?? error.message,
+        finishedAt: Date.now(),
+        truncated: false,
+      });
+    });
+    child.once("exit", (code) => {
+      if (code !== 0 && !read(dir, "record") && !read(dir, "terminal"))
+        publishTerminal(dir, {
+          reason: "not_started",
+          cause: launchError || "namespace_launch_rejected",
+          finishedAt: Date.now(),
+          truncated: false,
+        });
+    });
+    // The pinned namespace and records survive a lost caller response.
+    child.unref();
+  }
+  let observed;
+  for (;;) {
+    observed = inspect(dir, config);
+    if (observed.activity === "settled") break;
+    if (observed.terminal?.reason === "not_started") break;
+    if (Date.now() >= config.deadlineMs) {
+      if (decide(dir, "cancelled") === "cancelled") {
+        publishTerminal(dir, {
+          reason: "not_started",
+          cause: "cancelled_before_admission",
+          finishedAt: Date.now(),
+          truncated: false,
+        });
+        observed = inspect(dir, config);
+      }
+      break;
+    }
+    await pause();
+  }
+  return result(dir, config, observed);
+}
+
+export async function commandInit(config) {
+  const dir = ownerDir(config);
+  if (process.pid !== 1) throw Error("command_init_not_pid_one");
+  command(["mount", "-t", "proc", "proc", `${dir}/proc`]);
+  const namespaceInode = fs.statSync("/proc/self/ns/pid").ino;
+  const phase = (value) =>
+    publish(dir, "record", { phase: value, namespaceInode });
+  phase("ready");
+  const finish = (terminal) => {
+    publishTerminal(dir, {
+      ...terminal,
+      startedAt: read(dir, "intent")?.startedAt,
+      finishedAt: Date.now(),
+    });
+    process.exit(0);
+  };
+  if (
+    decide(
+      dir,
+      Date.now() >= config.deadlineMs - config.cleanupMs
+        ? "cancelled"
+        : "admitted",
+    ) !== "admitted"
+  )
+    finish({
+      reason: "not_started",
+      cause: "cancelled_before_admission",
+      truncated: false,
+    });
+  phase("admitted");
+  if (executableAbsent(config))
+    finish({ reason: "not_started", cause: "ENOENT", truncated: false });
+  prepareGuest(config.deadlineMs - config.cleanupMs);
+  if (Date.now() >= config.deadlineMs - config.cleanupMs)
+    finish({ reason: "timed_out", exitCode: null, truncated: false });
+  phase("launching");
+  let retained = 0,
+    truncated = false,
+    streamError = false;
+  const key = config.env.BETTER_AUTH_SECRET
+    ? Buffer.from(config.env.BETTER_AUTH_SECRET)
+    : null;
+  const pending = { stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
+  const output = {
+    stdout: fs.openSync(path.join(dir, "stdout"), "wx", 0o600),
+    stderr: fs.openSync(path.join(dir, "stderr"), "wx", 0o600),
+  };
+  const { child, launched } = launchGuest(config);
+  let launchSignal = null;
+  void launched.then(
+    (value) => {
+      launchSignal = value;
+    },
+    () => {
+      streamError = true;
+      stop = true;
+    },
+  );
+  let exitCode = null,
+    signal = null,
+    launchError = null,
+    stop = false;
+  const closed = new Promise((resolve) =>
+    child.once("close", () => resolve(true)),
+  );
+  child.once("error", (error) => {
+    launchError = error;
+  });
+  child.once("exit", (code, sig) => {
+    exitCode = code;
+    signal = sig;
+  });
+  const append = (kind, data, final = false) => {
+    try {
+      let bytes = data;
+      if (key) {
+        bytes = Buffer.concat([pending[kind], data]);
+        const safe = [];
+        let offset = 0;
+        for (;;) {
+          const match = bytes.indexOf(key, offset);
+          if (match < 0) break;
+          safe.push(bytes.subarray(offset, match), Buffer.from("[REDACTED]"));
+          offset = match + key.length;
+        }
+        bytes = bytes.subarray(offset);
+        let held = 0;
+        if (!final) {
+          for (let n = Math.min(bytes.length, key.length - 1); n > 0; n--)
+            if (bytes.subarray(bytes.length - n).equals(key.subarray(0, n))) {
+              held = n;
+              break;
+            }
+        }
+        pending[kind] = Buffer.from(bytes.subarray(bytes.length - held));
+        safe.push(bytes.subarray(0, bytes.length - held));
+        if (
+          final &&
+          bytes.length &&
+          bytes.length < key.length &&
+          bytes.equals(key.subarray(0, bytes.length))
+        ) {
+          safe.pop();
+          safe.push(Buffer.from("[REDACTED]"));
+        }
+        bytes = Buffer.concat(safe);
+      }
+      const kept = bytes.subarray(
+        0,
+        Math.max(0, config.maxOutputBytes - retained),
+      );
+      if (kept.length) fs.writeSync(output[kind], kept);
+      retained += kept.length;
+      if (kept.length < bytes.length) truncated = true;
+    } catch {
+      streamError = true;
+      stop = true;
+    }
+  };
+  for (const kind of ["stdout", "stderr"]) {
+    child[kind].on("data", (bytes) => append(kind, bytes));
+    child[kind].on("error", () => {
+      streamError = true;
+      stop = true;
+    });
+    child[kind].on("end", () => append(kind, Buffer.alloc(0), true));
+  }
+  await new Promise((resolve) => {
+    child.once("spawn", resolve);
+    child.once("error", resolve);
+  });
+  if (launchError)
+    finish({
+      reason: "not_started",
+      cause: launchError.code ?? launchError.message,
+      truncated,
+    });
+  phase("running");
+  const stopAt = config.deadlineMs - config.cleanupMs;
+  process.on("SIGTERM", () => {
+    stop = true;
+  });
+  while (exitCode === null && signal === null && !stop && Date.now() < stopAt)
+    await pause();
+  const timedOut =
+    !stop && Date.now() >= stopAt && exitCode === null && signal === null;
+  phase("settling");
+  if (child.pid && (stop || timedOut || exitCode !== null || signal !== null)) {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+    }
+  }
+  const groupAlive = () => {
+    const entries = fs.opendirSync(`${dir}/proc`);
+    try {
+      for (
+        let entry = entries.readSync();
+        entry !== null;
+        entry = entries.readSync()
+      ) {
+        if (!/^\d+$/.test(entry.name)) continue;
+        let stat;
+        try {
+          stat = fs.readFileSync(`${dir}/proc/${entry.name}/stat`, "utf8");
+        } catch (error) {
+          if (error.code === "ENOENT" || error.code === "ESRCH") continue;
+          throw error;
+        }
+        const fields = stat
+          .slice(stat.lastIndexOf(")") + 1)
+          .trim()
+          .split(/\s+/);
+        if (Number(fields[2]) === child.pid && fields[0] !== "Z") return true;
+      }
+      return false;
+    } finally {
+      entries.closeSync();
+    }
+  };
+  const grace = Date.now() + Math.floor(config.cleanupMs / 2);
+  while (groupAlive() && Date.now() < grace) await pause();
+  if (child.pid && groupAlive()) {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+    }
+  }
+  const pipesClosed = await Promise.race([
+    closed,
+    new Promise((resolve) =>
+      setTimeout(
+        () => resolve(false),
+        Math.max(
+          0,
+          Math.min(
+            config.cleanupMs / 2,
+            config.deadlineMs - Date.now() - config.cleanupMs / 2,
+          ),
+        ),
+      ),
+    ),
+  ]);
+  child.stdout.destroy();
+  child.stderr.destroy();
+  fs.closeSync(output.stdout);
+  fs.closeSync(output.stderr);
+  if (launchSignal?.kind === "not_started")
+    finish({
+      reason: "not_started",
+      cause: launchSignal.cause,
+      truncated,
+      streamError,
+      pipesClosed,
+    });
+  finish({
+    reason: timedOut
+      ? "timed_out"
+      : stop
+        ? "cancelled"
+        : launchSignal?.kind === "launched" &&
+            (exitCode !== null || signal !== null)
+          ? "exited"
+          : "unknown",
+    exitCode,
+    signal,
+    truncated,
+    streamError,
+    pipesClosed,
+  });
+}

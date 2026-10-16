@@ -400,6 +400,8 @@ Descriptions, examples, server instructions, and MCP annotations help agents cho
 
 `workspace.exec` accepts an argument array and runs bounded foreground execution in the Project source root. Shell syntax requires an explicit shell invocation. Unknown outcomes stay unknown in both summaries and structured data; process/status/log observations cannot certify non-execution or checkpoint durability. Per-result canonical retry guidance takes precedence over general tool guidance. `projects.list/search` text includes names, stable IDs and pagination metadata needed for a content-only host to continue.
 
+The native runner now records an internal execution identity, bounded output and terminal receipt outside Project source. It distinguishes command status from the observed activity of that execution's local processes. A failed or timed-out command may have changed source even when its application outcome remains uncertain; the protected namespace observation can settle only its local descendants. This internal receipt does not yet add a public asynchronous execution API, and it cannot certify remote side effects or a checkpoint.
+
 The development image provides ordinary upstream Playwright/Chromium for finite
 local application verification through `workspace.exec`, with an absolute ESM
 import and fresh profile/raster directories outside Project source. See the

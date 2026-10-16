@@ -2,9 +2,9 @@
 
 This is the authoritative execution order. Take **one executable task at a time**, following numbered sections and rows from top to bottom; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup. Historical next-task pointers do not override this index.
 
-**Next: [494](494-native-command-receipts.md).** [522](522-retire-custom-postgres-client.md) completed the single connected PostgreSQL client foundation locally. [470](470-remaining-error-visibility-acceptance.md) and parent [449](449-remaining-error-visibility-plan.md) retain their accepted proof.
+**Next: [495](495-native-command-inspection-and-cancellation.md).** [522](522-retire-custom-postgres-client.md) completed the single connected PostgreSQL client foundation locally. [470](470-remaining-error-visibility-acceptance.md) and parent [449](449-remaining-error-visibility-plan.md) retain their accepted proof.
 
-**Current admission — 2026-10-15:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof; 494 is next. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
+**Current admission — 2026-10-15:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof; 495 is next. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
 ## 1. Backend foundations
 
@@ -16,7 +16,6 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 
 | Task | Outcome |
 | --- | --- |
-| [494](494-native-command-receipts.md) | Record native command lifecycle independently of application success |
 | [495](495-native-command-inspection-and-cancellation.md) | Inspect, wait for and cancel an exact native command |
 | [496](496-single-owner-workspace-admission.md) | Replace Project-wide effect fences with runtime-owned mutation admission |
 | [497](497-source-only-workspace-preparation.md) | Open and edit source without preparing the application runtime |

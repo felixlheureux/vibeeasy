@@ -12,15 +12,67 @@ import {
 } from "./native-io.js";
 import { withNativeDeadline } from "./native-process.js";
 
-export function nativeFiles(container: Pick<Container, "exec">) {
+export function nativeFiles(
+  container: Pick<Container, "exec">,
+  maxReadBytes?: number,
+) {
+  if (
+    maxReadBytes !== undefined &&
+    (!Number.isSafeInteger(maxReadBytes) || maxReadBytes < 1)
+  )
+    throw new TypeError("Invalid file bound");
   // Files launches its shim through this single explicit environment owner.
   return new Files({
-    exec: (argv, options) =>
-      execNative(container, argv, {
+    exec: async (argv, options) => {
+      const process = await execNative(container, argv, {
         ...options,
         cwd: options?.cwd ?? "/workspace",
         env: executionEnvironment(),
-      }),
+      });
+      if (maxReadBytes === undefined || argv[1] !== "read") return process;
+      // The pinned local Docker demux serializes writes to both channels. The
+      // SDK awaits opening stderr control before consuming stdout, which can
+      // deadlock when Docker delivers stdout first. These reads already return
+      // a byte-bounded buffer: drain it immediately under that same owner cap.
+      // Streaming artifact reads do not opt into this finite-buffer path.
+      const failed = new AbortController();
+      const bytes = trackNativeWork(
+        boundedBytes(process.stdout, maxReadBytes, options?.signal),
+      );
+      void bytes.catch((error) => {
+        try {
+          process.kill(9);
+        } catch (cleanup) {
+          failed.abort(
+            new AggregateError(
+              [error, cleanup],
+              "File read and cleanup failed",
+              { cause: error },
+            ),
+          );
+          return;
+        }
+        failed.abort(error);
+      });
+      return {
+        ...process,
+        stdout: new ReadableStream<Uint8Array>({
+          async start(control) {
+            try {
+              control.enqueue(await bytes);
+              control.close();
+            } catch (error) {
+              control.error(error);
+            }
+          },
+        }),
+        stderr:
+          process.stderr?.pipeThrough(
+            new TransformStream<Uint8Array, Uint8Array>(),
+            { signal: failed.signal },
+          ) ?? null,
+      };
+    },
   });
 }
 export function missingFile(error: unknown): boolean {
@@ -56,6 +108,7 @@ export async function pinnedSource<T>(
     pin: { path: string; parent: string; name: string; temporary?: string },
     signal: AbortSignal,
   ) => Promise<T>,
+  maxReadBytes?: number,
 ): Promise<T | null> {
   internalPath(path);
   const root = mode === "verification" ? VERIFICATION_DIR : PROJECT_DIR;
@@ -150,7 +203,9 @@ export async function pinnedSource<T>(
           if (observedExit)
             throw new Error("Native file pin exited during source operation");
           return await waitForNative(
-            trackNativeWork(work(nativeFiles(container), pin, operation)),
+            trackNativeWork(
+              work(nativeFiles(container, maxReadBytes), pin, operation),
+            ),
             operation,
           );
         })();

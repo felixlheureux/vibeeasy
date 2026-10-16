@@ -211,7 +211,7 @@ export class ProjectSandbox extends DurableObject<Env> {
       ))
     )
       return { kind: "ownership_revoked" };
-    const admission: NativeAdmission = { token, pending: new Set() };
+    const admission: NativeAdmission = { token, effectId, pending: new Set() };
     let settled = false;
     let failed = false;
     let preserveSource = false;
@@ -232,7 +232,13 @@ export class ProjectSandbox extends DurableObject<Env> {
         typeof result === "object" &&
         "execution_outcome" in result &&
         result.execution_outcome === "unknown";
-      settled = !failed;
+      settled =
+        !failed ||
+        (operation === "runCommand" &&
+          !!result &&
+          typeof result === "object" &&
+          "local_activity" in result &&
+          result.local_activity === "settled");
     } catch (error) {
       primary = error;
       hasPrimary = true;
@@ -295,7 +301,15 @@ export class ProjectSandbox extends DurableObject<Env> {
           ? await authority().settleEffect(
               token,
               effectId,
-              failed && !preserveSource,
+              failed &&
+                !preserveSource &&
+                !(
+                  operation === "runCommand" &&
+                  !!result &&
+                  typeof result === "object" &&
+                  "local_activity" in result &&
+                  result.local_activity === "settled"
+                ),
             )
           : await authority().durableReceiverSettled(token, effectId, failed);
       if (!acknowledged) throw new Error("native_receiver_settlement_refused");
@@ -747,7 +761,7 @@ export class ProjectSandbox extends DurableObject<Env> {
         });
       if (!(await safe())) return null;
       const marker = await withNativeDeadline(deadlineMs, async (signal) => {
-        const files = nativeFiles(this.container);
+        const files = nativeFiles(this.container, MAX_FILE_BYTES);
         try {
           const source = await files.lstat(PROJECT_DIR, { signal });
           const git = await files.lstat(`${PROJECT_DIR}/.git`, { signal });
@@ -792,7 +806,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     if (response.status < 200 || response.status >= 500) return null;
     const marker = await withNativeDeadline(deadlineMs, (signal) =>
       readNativeFile(
-        nativeFiles(this.container),
+        nativeFiles(this.container, MAX_FILE_BYTES),
         "/workspace/.vibeeasy-prepared.json",
         MAX_FILE_BYTES,
         signal,
@@ -882,7 +896,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   }
 
   async runCommand(input: CommandInput): Promise<CommandReply> {
-    this.requireOperation();
+    const admission = this.requireOperation();
     validateCommand(input);
     if (input.deadlineMs <= Date.now()) return { kind: "not_started" };
     await withNativeDeadline(input.deadlineMs, () =>
@@ -890,6 +904,19 @@ export class ProjectSandbox extends DurableObject<Env> {
     );
     if (input.deadlineMs <= Date.now()) return { kind: "not_started" };
     await this.sourceContinuity.dirty();
+    const generation = await this.physicalGeneration(input.deadlineMs);
+    const executionId = crypto.randomUUID();
+    // The DO intent survives its own eviction; the root claim remains the
+    // authoritative admission and terminal evidence in surviving compute.
+    await this.ctx.storage.put(`native-command:${executionId}`, {
+      executionId,
+      projectId: this.ctx.id.name,
+      ownerToken: admission.token,
+      effectId: admission.effectId,
+      generation,
+      createdAt: Date.now(),
+      deadlineMs: input.deadlineMs,
+    });
     const cleanupMs = Math.min(
       GROUP_CLEANUP_MS,
       Math.floor((input.deadlineMs - Date.now()) / 4),
@@ -900,7 +927,11 @@ export class ProjectSandbox extends DurableObject<Env> {
       {
         ...input,
         cleanupMs,
-        token: crypto.randomUUID(),
+        token: executionId,
+        generation,
+        projectId: this.ctx.id.name,
+        ownerToken: admission.token,
+        effectId: admission.effectId,
       },
       input.deadlineMs,
       Math.ceil((input.maxOutputBytes * 4) / 3) + 4096,
@@ -930,6 +961,7 @@ export class ProjectSandbox extends DurableObject<Env> {
           signal,
           false,
         ),
+      WORKSPACE_IMAGE_LIMITS.maxBytes,
     );
     if (
       !this.container.running ||
@@ -965,6 +997,7 @@ export class ProjectSandbox extends DurableObject<Env> {
       deadlineMs,
       (files, pin, signal) =>
         readNativeFile(files, pin.path, maxBytes, signal, false),
+      maxBytes,
     );
   }
 
@@ -1006,7 +1039,12 @@ export class ProjectSandbox extends DurableObject<Env> {
     internalPath(path);
     await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
     return withNativeDeadline(deadlineMs, (signal) =>
-      readNativeFile(nativeFiles(this.container), path, maxBytes, signal),
+      readNativeFile(
+        nativeFiles(this.container, maxBytes),
+        path,
+        maxBytes,
+        signal,
+      ),
     );
   }
 

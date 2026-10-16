@@ -1,0 +1,33 @@
+diff --git a/dist/pool/index.d.mts b/dist/pool/index.d.mts
+index 130b334ba5b00fa61a525a54f0c09be1520afc25..b43e786a1f5f7874cec8744d474666394f367991 100644
+--- a/dist/pool/index.d.mts
++++ b/dist/pool/index.d.mts
+@@ -32,6 +32,7 @@ type SourcelessWorkerOptions = Omit<CompatibleWorkerOptions, "script" | "scriptP
+ };
+ type WorkersPoolOptions = z.input<typeof WorkersPoolOptionsSchema> & {
+   miniflare?: SourcelessWorkerOptions & {
++    containerEngine?: miniflare0.MiniflareOptions["containerEngine"];
+     workers?: CompatibleWorkerOptions[];
+   };
+ };
+diff --git a/dist/pool/index.mjs b/dist/pool/index.mjs
+index 6b7d1a1798ca40a93ffe00b581f0497c1daab0ca..59e071ad093cb133d61316ae8cb252d64f138ae4 100644
+--- a/dist/pool/index.mjs
++++ b/dist/pool/index.mjs
+@@ -64400,7 +64400,7 @@ async function parseCustomPoolOptions(rootPath, value, mode) {
+ 	const rootPathOption = getRootPath(options.miniflare);
+ 	rootPath = path.resolve(rootPath, rootPathOption);
+ 	try {
+-		options.miniflare = parseWorkerOptions(rootPath, options.miniflare, true, ["miniflare"]);
++		options.miniflare = { ...parseWorkerOptions(rootPath, options.miniflare, true, ["miniflare"]), containerEngine: options.miniflare.containerEngine };
+ 	} catch (e) {
+ 		coalesceZodErrors(errorRef, e);
+ 	}
+@@ -65108,6 +65108,7 @@ async function buildProjectMiniflareOptions(ctx, project, customOptions, main) {
+ 	}
+ 	return convertV4MiniflareOptions({
+ 		...SHARED_MINIFLARE_OPTIONS,
++		containerEngine: customOptions.miniflare?.containerEngine,
+ 		verbose: customOptions.verbose ?? true,
+ 		inspectorPort,
+ 		unsafeModuleFallbackService: moduleFallbackService,

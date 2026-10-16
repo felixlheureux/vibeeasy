@@ -1,5 +1,8 @@
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
-import { prepareNativeImage } from "./native-container-setup.js";
+import {
+  nativeDockerHost,
+  prepareNativeImage,
+} from "./native-container-setup.js";
 
 // Only image/container ownership is shared. Each lane owns its setup and data.
 export function nativeContainerFixture(offline = false, imageBase?: string) {
@@ -11,6 +14,7 @@ export function nativeContainerFixture(offline = false, imageBase?: string) {
           ? "./tests/runtime/project-sandbox-offline-worker.ts"
           : "./tests/runtime/project-sandbox-worker.ts",
         miniflare: {
+          containerEngine: nativeDockerHost(),
           compatibilityDate: "2026-09-21",
           compatibilityFlags: ["nodejs_compat"],
           bindings: { SANDBOX_SLEEP_AFTER: "2s" },

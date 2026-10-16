@@ -33,6 +33,13 @@ export interface CommandInput {
   runtimeIdentity?: string;
 }
 export const commandResultSchema = z.object({
+  execution_id: z.uuid().optional(),
+  command_status: z
+    .enum(["exited", "timed_out", "cancelled", "unknown"])
+    .optional(),
+  local_activity: z.enum(["active", "settled", "unknown"]).optional(),
+  phase: z.string().optional(),
+  signal: z.string().nullable().optional(),
   exit_code: z.number().int(),
   stdout: z.string(),
   stderr: z.string(),
@@ -42,7 +49,11 @@ export const commandResultSchema = z.object({
 });
 export type CommandResult = z.infer<typeof commandResultSchema>;
 export const commandReplySchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("not_started") }),
+  z.object({
+    kind: z.literal("not_started"),
+    execution_id: z.uuid().optional(),
+    reason: z.string().optional(),
+  }),
   commandResultSchema.extend({ kind: z.literal("result") }),
 ]);
 export type CommandReply = z.infer<typeof commandReplySchema>;
