@@ -111,8 +111,7 @@ document.addEventListener('change', (event) => {
 document.addEventListener('DOMContentLoaded', () => {
   syncContinue();
   syncRunMode();
-  const reader = document.querySelector('#log-reader');
-  if (reader) {
+  for (const reader of document.querySelectorAll('.log-reader')) {
     let pressedBackdrop = false;
     const onBackdrop = event => {
       const bounds = reader.getBoundingClientRect();
@@ -130,6 +129,37 @@ document.addEventListener('DOMContentLoaded', () => {
       source?.querySelector('[data-open-log]').focus({ preventScroll: true });
       reader.querySelector('[data-log-reader-content]').textContent = '';
     });
+  }
+  const agentReader = document.querySelector('#agent-messages-reader');
+  const agentTrigger = document.querySelector('[data-open-agent-messages]');
+  if (agentReader && agentTrigger) {
+    let request;
+    const refresh = agentReader.querySelector('[data-refresh-agent-messages]');
+    const content = agentReader.querySelector('[data-agent-messages-content]');
+    const status = agentReader.querySelector('[data-agent-message-status]');
+    async function loadAgentMessages() {
+      request?.abort();
+      const pending = new AbortController();
+      request = pending;
+      refresh.disabled = true;
+      status.textContent = 'Loading messages…';
+      try {
+        const response = await fetch(agentTrigger.dataset.agentUrl, { signal: pending.signal });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const html = await response.text();
+        if (!agentReader.open || pending.signal.aborted) return;
+        content.innerHTML = html;
+        content.scrollTop = 0;
+        status.textContent = '';
+      } catch {
+        if (!pending.signal.aborted) status.textContent = 'Unable to load agent messages. Try Refresh.';
+      } finally {
+        if (request === pending) refresh.disabled = false;
+      }
+    }
+    agentTrigger.addEventListener('click', () => { agentReader.showModal(); loadAgentMessages(); });
+    refresh.addEventListener('click', loadAgentMessages);
+    agentReader.addEventListener('close', () => { request?.abort(); status.textContent = ''; });
   }
   const timeline = document.querySelector('[data-stream]');
   if (!timeline) return;

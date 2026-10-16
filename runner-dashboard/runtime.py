@@ -23,6 +23,7 @@ import runner_queue
 ACTIVE = {"active", "activating", "deactivating", "reloading"}
 FINAL = {"complete", "failed", "interrupted", "stopped", "blocked", "needs_cloud", "no_work"}
 TAIL_BYTES = 128 * 1024
+AGENT_HISTORY_BYTES = 2 * 1024 * 1024
 TASK_SCAN_BYTES = 2 * 1024 * 1024
 TASK_LINE_BYTES = 64 * 1024
 TASK_CACHE_SIZE = 100
@@ -455,8 +456,8 @@ class Controller:
             # Earlier progress is not presented as current while backfill is pending.
             return state['name'] if state['offset'] == info.st_size else ''
 
-    def activity(self, folder, result=None):
-        text, cursor, truncated = tail(folder / "events.jsonl")
+    def activity(self, folder, result=None, agents_only=False):
+        text, cursor, truncated = tail(folder / "events.jsonl", AGENT_HISTORY_BYTES if agents_only else TAIL_BYTES)
         if truncated:
             text = text.partition("\n")[2]
         entries = []
@@ -476,6 +477,8 @@ class Controller:
                 continue
             kind = item.get("type")
             event_type = event.get("type", "")
+            if agents_only and (kind != 'agent_message' or event_type != 'item.completed'):
+                continue
             content, label, tone = "", "", "neutral"
             if kind == "agent_message" and event_type == "item.completed":
                 label, content, phase = "Agent", item.get("text", ""), "Agent working"

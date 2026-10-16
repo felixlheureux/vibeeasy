@@ -1521,3 +1521,41 @@ def test_browser_session_choice_from_default_mode_survives_rejection_and_starts_
             server.should_exit = True
             thread.join(timeout=10)
             assert not thread.is_alive()
+
+
+def test_recent_agent_messages_outlast_command_bursts_and_preserve_text_bounds(environment):
+    from runtime import AGENT_HISTORY_BYTES, TAIL_BYTES
+    env = environment
+    ident = launch(env)
+    folder = attempt(env, ident)
+    aid = '~'.join(folder.relative_to(env.config.state).parts)
+    result = dict(status='blocked', task_file='tasks/9-first.md', summary='Structured result only', checks=[], next_action='')
+    write(folder / 'result.json', result)
+    def agent(text):
+        return dict(type='item.completed', item=dict(type='agent_message', text=text))
+    def command(size):
+        return dict(type='item.completed', item=dict(type='command_execution', command='PRIVATE_COMMAND_OUTPUT', aggregated_output='x' * size))
+    events = [agent('Earlier useful agent update'), command(TAIL_BYTES + 1000),
+              agent('Latest update <script>not HTML</script>'), agent('TASK_SELECTED: tasks/9-first.md'), agent(json.dumps(result)),
+              dict(type='error', message='Command failure is not an agent message')]
+    path = folder / 'events.jsonl'
+    path.write_text('\n'.join(map(json.dumps, events)) + '\n')
+    assert 'Earlier useful agent update' not in env.client.get('/runs/' + ident).text
+    response = env.client.get('/runs/' + ident + '/agent-messages')
+    assert response.status_code == 200
+    assert 'Earlier useful agent update' in response.text
+    assert response.text.index('Latest update') < response.text.index('Earlier useful agent update')
+    assert '&lt;script&gt;not HTML&lt;/script&gt;' in response.text and '<script>' not in response.text
+    for hidden in ['PRIVATE_COMMAND_OUTPUT', 'TASK_SELECTED', 'Structured result only', 'Command failure']:
+        assert hidden not in response.text
+    path.write_text('\n'.join(map(json.dumps, [agent(f'Message {i}') for i in range(45)])) + '\n')
+    response = env.client.get(f'/runs/{ident}/agent-messages?task={aid}')
+    assert response.text.count('class="agent-message"') == 40
+    assert 'Message 0<' not in response.text and 'Message 44<' in response.text
+    path.write_text('\n'.join(map(json.dumps, [agent('Older than byte window'), command(AGENT_HISTORY_BYTES + 1000), agent('z' * 13000)])) + '\n')
+    response = env.client.get('/runs/' + ident + '/agent-messages')
+    assert 'Older than byte window' not in response.text and 'z' * 12000 in response.text
+    assert 'z' * 12001 not in response.text and 'Recent 12,000 characters' in response.text
+    assert 'recent 2 MiB of logs' in response.text
+    assert env.client.get(f'/runs/{"f" * 32}/agent-messages?task={aid}').status_code == 404
+    assert env.client.get(f'/runs/{ident}/agent-messages?task=task-unowned').status_code == 400

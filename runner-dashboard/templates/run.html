@@ -20,7 +20,10 @@
     <section>
       <div class="section-title">
         <h2>Task activity</h2>
-        <span class="stream-state" role="status">Connecting…</span>
+        <div class="inline-actions">
+          <button type="button" class="button secondary" data-open-agent-messages data-agent-url="/runs/{{ ident }}/agent-messages{{ '?task=' + selected_task if selected_task else '' }}">Agent messages</button>
+          <span class="stream-state" role="status">Connecting…</span>
+        </div>
       </div>
       <div id="task-activity" aria-live="polite">{% include "activity_task.html" %}</div>
     </section>
@@ -59,6 +62,18 @@
     <p id="log-reader-note" class="hint">Live activity continues behind this message.</p>
     <pre data-log-reader-content tabindex="0" aria-label="Log message"></pre>
     <p class="hint" data-log-reader-truncated hidden></p>
+  </dialog>
+  <dialog id="agent-messages-reader" class="log-reader" aria-labelledby="agent-messages-title" aria-describedby="agent-messages-note">
+    <div class="log-reader-heading">
+      <h2 id="agent-messages-title">Agent messages</h2>
+      <div class="inline-actions">
+        <button type="button" class="button secondary" data-refresh-agent-messages>Refresh</button>
+        <button type="button" class="button secondary" data-close-log autofocus>Close</button>
+      </div>
+    </div>
+    <p id="agent-messages-note" class="hint">Newest first. Refresh to load newer messages.</p>
+    <p class="hint" data-agent-message-status role="status"></p>
+    <div data-log-reader-content data-agent-messages-content tabindex="0" aria-label="Recent agent messages"></div>
   </dialog>
 {% endblock %}
 

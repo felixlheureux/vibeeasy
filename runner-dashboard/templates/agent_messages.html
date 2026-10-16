@@ -1,0 +1,11 @@
+{% if activity.truncated %}
+  <p class="hint">Showing up to 40 agent messages from the recent 2 MiB of logs. Full history is available under Files and diagnostics.</p>
+{% endif %}
+{% for entry in activity.entries|reverse %}
+  <article class="agent-message">
+    <pre>{{ entry.content }}</pre>
+    {% if entry.truncated %}<p class="hint">Recent 12,000 characters shown; full message is in the raw log.</p>{% endif %}
+  </article>
+{% else %}
+  <p class="hint">No recent agent messages yet.</p>
+{% endfor %}

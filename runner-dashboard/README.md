@@ -147,7 +147,18 @@ even when the original entry leaves the recent window. Click the backdrop, press
 Escape or use Close to return to the feed. Clicking inside or dragging text out of
 the window keeps it open. The snapshot has the same 12,000-character bound and truncation notice;
 the raw log download preserves the full emitted record. Log text is displayed as
-text, never interpreted as HTML. History lists up to
+text, never interpreted as HTML.
+
+**Agent messages** opens a separate dialog containing only recent agent updates,
+newest first, for the task being viewed. It reads a bounded recent 2 MiB of events
+on demand and filters for agent updates before applying the 40-message limit, so
+command bursts do not displace updates from the mixed feed’s shorter window. Each
+message keeps the same 12,000-character display bound and truncation notice. The
+dialog stays still during live updates; **Refresh** explicitly loads newer messages.
+A failed refresh preserves the existing snapshot and shows a retry message. Close,
+Escape and backdrop dismissal work as in the individual-message reader.
+
+History lists up to
 100 recent runs, including startup failures and imported CLI history.
 The activity heading links to the assigned task. Instruction runs link to the task
 announced by the agent, labeled as reported progress rather than queue admission.

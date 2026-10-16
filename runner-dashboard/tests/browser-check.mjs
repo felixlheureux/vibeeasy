@@ -34,6 +34,11 @@ try {
     });
     assert.equal(response.status(), 200);
   };
+  const agentMessagesButton = page.getByRole('button', { name: 'Agent messages', exact: true });
+  const agentMessages = page.getByRole('dialog', { name: 'Agent messages', exact: true });
+  await agentMessagesButton.click();
+  await expect(agentMessages).toContainText('No recent agent messages yet.');
+  await agentMessages.getByRole('button', { name: 'Close', exact: true }).click();
   const taskInstructions = page.locator('#task-activity details[data-key^="instructions:"]');
   await taskInstructions.locator('summary').click();
   await page.locator('#live-message textarea').fill('Draft across new logs.');
@@ -100,6 +105,43 @@ try {
     await expect(commandReader).not.toBeVisible();
     await expect(commandLog).toBeFocused();
   }
+  await agentMessagesButton.click();
+  const recentMessages = agentMessages.locator('[data-agent-messages-content]');
+  await expect(recentMessages).toContainText('Reading message 3');
+  await expect(recentMessages).not.toContainText('fixture command');
+  await expect(recentMessages).not.toContainText('Command output to read separately.');
+  await expect(recentMessages.locator('img,script')).toHaveCount(0);
+  assert.equal(await recentMessages.locator('.agent-message').count(), 40);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const bounds = await agentMessages.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, `Agent messages fit at ${width}px`);
+    assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 1000);
+  }
+  const recentSnapshot = await recentMessages.textContent();
+  await recentMessages.evaluate(node => { node.scrollTop = 160; });
+  await logUpdate();
+  await expect(page.locator('#timeline')).toContainText('Reading message 4');
+  assert.equal(await recentMessages.textContent(), recentSnapshot);
+  assert.equal(await recentMessages.evaluate(node => node.scrollTop), 160);
+  const refreshMessages = agentMessages.getByRole('button', { name: 'Refresh', exact: true });
+  await refreshMessages.click();
+  await expect(recentMessages.locator('.agent-message').first()).toContainText('Reading message 4');
+  const refreshedSnapshot = await recentMessages.textContent();
+  await page.route('**/agent-messages', route => route.fulfill({ status: 503, body: 'Unavailable' }));
+  await refreshMessages.click();
+  await expect(agentMessages.getByRole('status')).toContainText('Unable to load agent messages');
+  assert.equal(await recentMessages.textContent(), refreshedSnapshot);
+  await expect(refreshMessages).toBeEnabled();
+  await page.unroute('**/agent-messages');
+  await page.mouse.click(2, 2);
+  await expect(agentMessages).not.toBeVisible();
+  await expect(agentMessagesButton).toBeFocused();
+  await agentMessagesButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(agentMessages).toContainText('Reading message 4');
+  await page.keyboard.press('Escape');
+  await expect(agentMessages).not.toBeVisible();
   const message = page.locator('textarea[name="message"]');
   const send = page.getByRole('button', { name: 'Send to active agent' });
   await expect(send).toBeEnabled();

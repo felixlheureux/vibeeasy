@@ -291,6 +291,13 @@ def create_app(config=None, systemd=None):
         work_folder(ident, task)
         return StreamingResponse(stream(request, lambda: work_folder(ident, task), ident), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
+    @app.get('/runs/{ident}/agent-messages', response_class=HTMLResponse)
+    def agent_messages(request: Request, ident: str, task: str = ''):
+        folder = work_folder(ident, task)
+        attempt = controller.attempt(folder) if folder else {}
+        activity = controller.activity(folder, attempt['result'], agents_only=True) if folder else {'entries': []}
+        return page(request, 'agent_messages.html', activity=activity)
+
     @app.get("/attempts/{ident}/files/{filename}")
     def download(ident: str, filename: str):
         if filename not in {"prompt.txt", "operator-instructions.txt", "events.jsonl", "stderr.log", "result.json"}:
