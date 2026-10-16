@@ -649,6 +649,24 @@ def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environm
         listener.bind(('127.0.0.1', 0))
         env.config.origin = f'http://127.0.0.1:{listener.getsockname()[1]}'
 
+        log_serial = 0
+        @env.app.post('/fixture/events')
+        def log_events(request: Request):
+            nonlocal log_serial
+            log_serial += 1
+            content = (f'Reading message {log_serial}\n'
+                       '<img src=x onerror="document.body.dataset.unsafeLog=1">\n'
+                       + '\n'.join(f'Line {i}: Read this message without live activity moving it.' for i in range(120)))
+            events = [dict(type='item.completed', item=dict(type='agent_message', text=content)),
+                      dict(type='item.completed', item=dict(type='command_execution', command=f'fixture command {log_serial}',
+                           aggregated_output='x' * 13000 + '\nCommand output to read separately.', exit_code=0))]
+            if request.state.form.get('rollout'):
+                events.extend(dict(type='item.completed', item=dict(type='agent_message', text=f'Later activity {i}')) for i in range(45))
+            with (active_folder / 'events.jsonl').open('a') as output:
+                for event in events:
+                    output.write(json.dumps(event) + '\n')
+            return {'serial': log_serial}
+
         @env.app.post('/fixture/ack')
         def acknowledge():
             message = env.controller.journal.claim_message(active_aid)

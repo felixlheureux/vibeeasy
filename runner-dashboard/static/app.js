@@ -57,6 +57,23 @@ function restoreDetails(root, expanded) {
   root.querySelectorAll('details[data-key]').forEach(el => { el.open = expanded.has(el.dataset.key); });
 }
 const detailsBeforeSwap = new WeakMap();
+// Keep the reading snapshot outside regions replaced by live updates.
+document.addEventListener('click', event => {
+  const entry = event.target.closest('[data-log-entry]');
+  const reader = document.querySelector('#log-reader');
+  if (!entry || !reader) return;
+  if (!event.target.closest('[data-open-log]') && (window.getSelection().toString() || event.target.closest('a,button,summary,input,textarea,select'))) return;
+  const content = entry.querySelector('[data-log-content]');
+  if (!content) return;
+  reader.dataset.source = entry.dataset.logEntry;
+  reader.querySelector('#log-reader-title').textContent = entry.dataset.logLabel;
+  reader.querySelector('[data-log-reader-content]').textContent = content.textContent;
+  const truncated = entry.querySelector('[data-log-truncated]');
+  reader.querySelector('[data-log-reader-truncated]').hidden = !truncated;
+  reader.querySelector('[data-log-reader-truncated]').textContent = truncated ? truncated.textContent : '';
+  reader.showModal();
+  reader.querySelector('[data-log-reader-content]').scrollTop = 0;
+});
 document.addEventListener('htmx:beforeSwap', event => {
   detailsBeforeSwap.set(event.detail.target, expandedDetails(event.detail.target));
 });
@@ -91,6 +108,15 @@ document.addEventListener('change', (event) => {
 document.addEventListener('DOMContentLoaded', () => {
   syncContinue();
   syncRunMode();
+  const reader = document.querySelector('#log-reader');
+  if (reader) {
+    reader.querySelector('[data-close-log]').addEventListener('click', () => reader.close());
+    reader.addEventListener('close', () => {
+      const source = [...document.querySelectorAll('[data-log-entry]')].find(entry => entry.dataset.logEntry === reader.dataset.source);
+      source?.querySelector('[data-open-log]').focus({ preventScroll: true });
+      reader.querySelector('[data-log-reader-content]').textContent = '';
+    });
+  }
   const timeline = document.querySelector('[data-stream]');
   if (!timeline) return;
   const status = document.querySelector('.stream-state');

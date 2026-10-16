@@ -48,5 +48,14 @@
       </div>
     </section>
   </div>
+  <dialog id="log-reader" class="log-reader" aria-labelledby="log-reader-title" aria-describedby="log-reader-note">
+    <div class="log-reader-heading">
+      <h2 id="log-reader-title"></h2>
+      <button type="button" class="button secondary" data-close-log autofocus>Close</button>
+    </div>
+    <p id="log-reader-note" class="hint">Live activity continues behind this message.</p>
+    <pre data-log-reader-content tabindex="0" aria-label="Log message"></pre>
+    <p class="hint" data-log-reader-truncated hidden></p>
+  </dialog>
 {% endblock %}
 

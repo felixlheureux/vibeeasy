@@ -135,7 +135,13 @@ file changes, plans and errors are normalized into this format; text deltas and
 internal protocol notifications are not retained. Reconnecting refreshes the
 current snapshot, including changes to runner verification. Expanded command output
 stays attached to the same event as the window advances. Malformed event/result
-fields cannot establish success or break the activity view. History lists up to
+fields cannot establish success or break the activity view. Click a log message or
+its **Open** button to read a snapshot in a dialog with its own scroll area. New
+activity continues behind it without replacing its text or moving its scroll position,
+even when the original entry leaves the recent window. Close or Escape returns to
+the feed. The snapshot has the same 12,000-character bound and truncation notice;
+the raw log download preserves the full emitted record. Log text is displayed as
+text, never interpreted as HTML. History lists up to
 100 recent runs, including startup failures and imported CLI history.
 The activity heading links to the assigned task. Instruction runs link to the task
 announced by the agent, labeled as reported progress rather than queue admission.

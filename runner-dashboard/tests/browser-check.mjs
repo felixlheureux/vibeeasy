@@ -26,6 +26,54 @@ try {
       assert.ok(Math.abs(composer.width - activity.width) < 2, `Prompt and activity widths match at ${width}px`);
     }
   }
+  const logUpdate = async (rollout = false) => {
+    const response = await context.request.post(`${origin}/fixture/events`, {
+      headers: { Origin: origin }, form: { csrf: 'test-csrf-token', ...(rollout ? { rollout: '1' } : {}) },
+    });
+    assert.equal(response.status(), 200);
+  };
+  await logUpdate();
+  const firstLog = page.locator('.agent-copy').filter({ hasText: 'Reading message 1' });
+  await expect(firstLog).toBeVisible();
+  await firstLog.click();
+  const reader = page.getByRole('dialog', { name: 'Agent', exact: true });
+  const readingText = reader.locator('[data-log-reader-content]');
+  await expect(reader).toBeVisible();
+  await expect(readingText).toContainText('<img src=x');
+  await expect(reader.locator('img,script')).toHaveCount(0);
+  assert.equal(await page.locator('body').getAttribute('data-unsafe-log'), null);
+  for (const width of [390, 820, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const bounds = await reader.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, `Log reader fits at ${width}px`);
+    assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 1000, `Log reader height fits at ${width}px`);
+  }
+  const snapshot = await readingText.textContent();
+  await readingText.evaluate(node => { node.scrollTop = 160; });
+  assert.equal(await readingText.evaluate(node => node.scrollTop), 160);
+  await logUpdate(true);
+  await expect(page.locator('#timeline')).toContainText('Later activity 44');
+  await expect(firstLog).toHaveCount(0);  // The source has left the bounded window.
+  await expect(reader).toBeVisible();
+  assert.equal(await readingText.textContent(), snapshot);
+  assert.equal(await readingText.evaluate(node => node.scrollTop), 160);
+  await page.keyboard.press('Escape');
+  await expect(reader).not.toBeVisible();
+  await logUpdate();
+  const commandLog = page.getByRole('button', { name: 'Open Command · exit 0 log message' }).first();
+  await expect(commandLog).toBeVisible();
+  await commandLog.locator('..').locator('summary').click();
+  await expect(page.locator('#log-reader')).not.toBeVisible();
+  await commandLog.focus();
+  await page.keyboard.press('Enter');
+  const commandReader = page.getByRole('dialog', { name: 'Command · exit 0', exact: true });
+  await expect(commandReader).toBeVisible();
+  await expect(commandReader.locator('[data-log-reader-content]')).toContainText('Command output to read separately.');
+  assert.equal((await commandReader.locator('[data-log-reader-content]').textContent()).length, 12000);
+  await expect(commandReader.locator('[data-log-reader-truncated]')).toContainText('Recent 12,000 characters');
+  await commandReader.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(commandReader).not.toBeVisible();
+  await expect(commandLog).toBeFocused();
   const message = page.locator('textarea[name="message"]');
   const send = page.getByRole('button', { name: 'Send to active agent' });
   await expect(send).toBeEnabled();

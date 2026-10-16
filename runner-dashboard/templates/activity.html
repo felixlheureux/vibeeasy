@@ -45,20 +45,20 @@
   {% endif %}
   <div class="timeline">
     {% for entry in activity.entries|reverse %}
-      <article class="event event-{{ entry.tone }}">
-        <div class="event-heading">
-          <span class="event-dot"></span>{{ entry.label }}
-        </div>
+      <article class="event event-{{ entry.tone }}" data-log-entry="{{ attempt.id }}:{{ entry.key }}" data-log-label="{{ entry.label }}">
+        <button type="button" class="event-heading" data-open-log aria-label="Open {{ entry.label }} log message">
+          <span class="event-dot"></span>{{ entry.label }}<span class="event-open">Open {{ icon('arrow-up-right') }}</span>
+        </button>
         {% if entry.label == "Agent" %}
-          <div class="agent-copy">{{ entry.content }}</div>
+          <div class="agent-copy" data-log-content>{{ entry.content }}</div>
         {% else %}
           <details data-key="{{ attempt.id }}:{{ entry.key }}">
             <summary>{{ entry.content.split("\n")[0][:180] or 'View output' }}</summary>
-            <pre>{{ entry.content }}</pre>
-            {% if entry.truncated %}
-              <p class="hint">Recent 12,000 characters shown; full emitted output is in the raw log.</p>
-            {% endif %}
+            <pre data-log-content>{{ entry.content }}</pre>
           </details>
+        {% endif %}
+        {% if entry.truncated %}
+          <p class="hint" data-log-truncated>Recent 12,000 characters shown; full emitted output is in the raw log.</p>
         {% endif %}
       </article>
     {% else %}
