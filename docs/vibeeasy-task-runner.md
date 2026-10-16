@@ -114,6 +114,12 @@ commit. Required-check results are reported by the agent.
 ## Operator-directed recovery and new work
 
 A blocked task stops automatic queue advancement, not all agent execution.
+Dashboard Start/Continue automatically launches one recovery conversation when
+task admission fails, including an old assignment waiting for a new prerequisite.
+With no new prompt, the runner supplies a reconciliation objective and records
+the blocker separately from operator instructions. Holds and acceptance remain
+intact. New dashboard conversation forms have empty prompt boxes; explicitly
+saved notes and rejected submissions retain their text.
 Use the dashboard's **Run my instructions** control or the equivalent CLI mode:
 
 ```bash

@@ -74,7 +74,12 @@ def write(path, value):
 
 
 def post(env, path='/start', **fields):
-    return env.client.post(path, data={'csrf': env.config.csrf, **fields}, headers={'Origin': env.config.origin})
+    response = env.client.post(path, data={'csrf': env.config.csrf, **fields}, headers={'Origin': env.config.origin})
+    # Validation content is now a safe GET. Raw POST redirect behavior is checked
+    # independently; these behavioral assertions inspect the resulting form.
+    if response.status_code == 303 and '?draft=' in response.headers['location']:
+        return env.client.get(response.headers['location'])
+    return response
 
 
 def launch(env, **kw):
@@ -122,12 +127,12 @@ def test_host_origin_csrf_and_size(environment):
     assert not env.systemd.launches
 
 
-def test_double_start_returns_same_run_and_notes_are_private(environment):
+def test_double_start_is_rejected_and_notes_are_private(environment):
     env = environment
     first = post(env, model='gpt-6-sol', reasoning='high', limit='20', notes='Use this instruction.')
     second = post(env, notes='Should not replace the active note.')
-    assert first.status_code == second.status_code == 303
-    assert first.headers['location'] == second.headers['location']
+    assert first.status_code == 303
+    assert second.status_code == 400 and 'already active' in second.text
     assert len(env.systemd.launches) == 1
     ident = first.headers['location'].split('/')[-1]
     assert env.controller.journal.run(ident)['notes'] == 'Use this instruction.'
@@ -144,7 +149,8 @@ def test_controller_restart_and_uncertain_launch_do_not_duplicate(environment):
     restarted = Controller(env.config, env.systemd)
     current = restarted.current()
     assert current['live']
-    assert restarted.start('gpt-6-sol', 'high', 1, '', '') == current['id']
+    with pytest.raises(ValueError, match='already active'):
+        restarted.start('gpt-6-sol', 'high', 1, '', '')
     assert len(env.systemd.launches) == 1
 
 
@@ -180,7 +186,8 @@ def test_notes_are_pending_and_history_retains_exact_snapshot(environment):
     assert (folder / 'operator-instructions.txt').read_text() == 'First note'
     env.systemd.units[env.systemd.launches[0]['unit']] = 'inactive'
     response = env.client.get('/?resume=' + ident)
-    assert 'Second note' in response.text
+    assert 'Second note' not in response.text
+    assert 'Second note' in env.client.get(f'/runs/{ident}?saved=1').text
     assert env.controller.current()['status'] == 'interrupted'
     assert len(env.systemd.launches) == 1  # Read/reboot never replays a task.
 
@@ -496,21 +503,26 @@ def test_assignment_is_visible_before_any_agent_event_and_cannot_be_skipped(envi
     task = env.config.repo / 'tasks/9-first.md'
     task.write_text(task.read_text().replace('planned', 'complete'))
     response = post(env, task='tasks/2-second.md')
-    assert response.status_code == 400 and 'must be continued' in response.text
+    assert response.status_code == 303
+    recovery = env.controller.journal.latest()
+    assert recovery['kind'] == 'instruction' and 'must be continued' in recovery['recovery_reason']
+    env.systemd.units[recovery['unit']] = 'inactive'
+    env.controller.journal.update_run(recovery['id'], status='no_work')
     resumed = env.client.get('/?resume=' + ident)
-    assert 'Keep this task' in resumed.text
+    assert 'Keep this task' not in resumed.text
     response = post(env, notes='Keep this task')
     new_ident = response.headers['location'].split('/')[-1]
     assert env.controller.journal.run(new_ident)['task'] == 'tasks/9-first.md'
 
 
-def test_unassigned_dirty_work_stops_without_creating_an_assignment(environment):
+def test_unassigned_dirty_work_starts_recovery_without_assigning_the_diff(environment):
     env = environment
     (env.config.repo / 'unassigned.txt').write_text('Preserve this work')
     response = post(env)
-    assert response.status_code == 400 and 'Unassigned Git work' in response.text
-    assert not env.controller.journal.latest()
-    assert not env.systemd.launches
+    assert response.status_code == 303
+    assert env.controller.journal.latest()['kind'] == 'instruction'
+    assert 'Unassigned Git work' in env.controller.journal.latest()['recovery_reason']
+    assert len(env.systemd.launches) == 1
     assert (env.config.repo / 'unassigned.txt').read_text() == 'Preserve this work'
 
 
@@ -588,12 +600,12 @@ def test_start_rejection_preserves_prompt_and_settings_and_guards_old_settings_f
     manifest = json.loads(path.read_text())
     manifest['sections'][0]['tasks'][0]['hold'] = 'Wait for review'
     path.write_text(json.dumps(manifest))
-    response = post(env, task='tasks/9-first.md', model='chosen-model', reasoning='medium', limit='3', notes='<Keep my prompt>')
+    response = post(env, task='tasks/9-first.md', model='chosen model!', reasoning='medium', limit='3', notes='<Keep my prompt>')
     assert response.status_code == 400
     assert '&lt;Keep my prompt&gt;' in response.text
-    assert 'value="chosen-model"' in response.text
+    assert 'value="chosen model!"' in response.text
     assert 'value="3"' in response.text
-    assert 'Wait for review' in response.text
+    assert 'Enter a model ID' in response.text
     manifest['sections'][0]['tasks'][0]['hold'] = None
     path.write_text(json.dumps(manifest))
     ident = launch(env)
@@ -670,8 +682,9 @@ def test_waiting_reason_comes_from_manifest_hold(environment):
     assert response.status_code == 200
     assert 'Wait for explicit human review' in response.text
     assert 'tasks/9-first.md' in response.text
-    assert post(env, task='tasks/9-first.md').status_code == 400
-    assert not env.systemd.launches
+    assert post(env, task='tasks/9-first.md').status_code == 303
+    assert env.controller.journal.latest()['kind'] == 'instruction'
+    assert 'Wait for explicit human review' in env.controller.journal.latest()['recovery_reason']
 
 
 def test_late_launch_cannot_reopen_or_downgrade_a_verified_run(environment, monkeypatch):
@@ -710,16 +723,12 @@ def test_instruction_run_reaches_agent_despite_task_admission_blockers(environme
     else:
         task.write_text(task.read_text().replace('**Status:** planned', '**Status:** awaiting_review'))
     note = '<Inspect and repair this blocker; preserve the unfinished diff.>'
-    rejected = post(env, f'/runs/{ident}/resume', notes=note)
-    assert rejected.status_code == 400
-    assert '&lt;Inspect and repair' in rejected.text
-    assert 'Run my instructions' in rejected.text
-    # Recovery is a deliberate control, not a silent fallback that skips a task.
-    response = post(env, f'/runs/{ident}/instruction', notes=note)
+    response = post(env, f'/runs/{ident}/resume', notes=note)
     assert response.status_code == 303
     next_id = response.headers['location'].split('/')[-1]
     saved = env.controller.journal.run(next_id)
     assert saved['kind'] == 'instruction' and saved['limit'] == 1 and saved['task'] == ''
+    assert saved['recovery_reason']
     assert saved['parent_run_id'] == ident
     prompts = []
     def execute(repo, attempt_folder, prompt, *unused):
@@ -786,8 +795,7 @@ def test_instruction_completion_verifies_real_git_and_preserves_pending_task_the
     assert env.controller.journal.pending()['task'] == 'tasks/9-first.md'
     assert runner_queue.metadata(env.config.repo, 'tasks/9-first.md')['status'] == 'planned'
     env.systemd.units[env.controller.journal.run(next_id)['unit']] = 'inactive'
-    assert post(env, f'/runs/{next_id}/queue', notes='').status_code == 400
-    response = post(env, f'/runs/{next_id}/queue', notes='Implement the new prerequisite; preserve task 9 work.')
+    response = post(env, f'/runs/{next_id}/queue', notes='')
     assert response.status_code == 303
     newest = env.controller.journal.latest()
     assert newest['task'] == 'tasks/8-prerequisite.md' and newest['parent_run_id'] == next_id
@@ -823,7 +831,7 @@ def test_existing_journal_upgrade_preserves_task_assignment_and_instruction_snap
     assert restarted.pending()['task'] == 'tasks/9-first.md'
     assert restarted.attempt('~'.join(folder.relative_to(env.config.state).parts))['instructions'] == 'Inspect the diff first.'
     with restarted.connect() as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0] == 2
+        assert db.execute('PRAGMA user_version').fetchone()[0] == 3
 
 
 def test_cli_launches_instruction_work_before_task_specific_docker_setup(environment, monkeypatch, tmp_path):
@@ -889,7 +897,7 @@ def test_current_queue_mode_ignores_previous_explicit_assignment(environment, mo
     assert env.controller.journal.run(ident)['status'] == 'blocked'
 
 
-def test_home_retains_instruction_mode_and_settings_without_a_pending_task(environment):
+def test_home_retains_instruction_settings_but_starts_with_a_fresh_prompt(environment):
     env = environment
     ident = env.controller.start('selected-model', 'medium', 1, '', 'Inspect this checkout', mode='instruction')
     env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
@@ -899,5 +907,93 @@ def test_home_retains_instruction_mode_and_settings_without_a_pending_task(envir
     assert response.status_code == 200
     assert 'value="selected-model"' in response.text
     assert 'value="instruction" selected' in response.text
-    assert 'Inspect this checkout' in response.text
+    assert 'Inspect this checkout' not in response.text
+    assert 'Inspect this checkout' not in env.client.get('/?resume=' + ident).text
+    assert 'Inspect this checkout' not in env.client.get('/runs/' + ident).text
+    assert env.controller.journal.run(ident)['notes'] == 'Inspect this checkout'
+
+
+@pytest.mark.parametrize('notes', ['', 'Resolve the prerequisite and preserve the existing work.'])
+@pytest.mark.parametrize('endpoint', ['start', 'resume'])
+def test_496_waiting_for_530_starts_recovery_without_changing_task_state(environment, monkeypatch, notes, endpoint):
+    env = environment
+    (env.config.repo / 'tasks/530-short-workspace-database-phases.md').write_text('# Task 530\n**Kind:** implementation\n**Status:** planned\n**Depends on:** none\n')
+    (env.config.repo / 'tasks/496-single-owner-workspace-admission.md').write_text('# Task 496\n**Kind:** implementation\n**Status:** blocked\n**Depends on:** [530](530-short-workspace-database-phases.md)\n')
+    path = env.config.repo / 'tasks/queue.json'
+    manifest = json.loads(path.read_text())
+    manifest['sections'][0]['tasks'] = [dict(file='tasks/' + name, summary='Work', hold=None) for name in [
+        '530-short-workspace-database-phases.md', '496-single-owner-workspace-admission.md']]
+    path.write_text(json.dumps(manifest))
+    journal = env.controller.journal
+    old = journal.create_run('fixture', 'high', 1, 'tasks/496-single-owner-workspace-admission.md', '')
+    (env.config.state / 'batches' / old['id']).mkdir()
+    journal.update_run(old['id'], status='blocked')
+    response = post(env, '/start' if endpoint == 'start' else f'/runs/{old["id"]}/resume', notes=notes)
+    assert response.status_code == 303
+    saved = journal.latest()
+    assert saved['kind'] == 'instruction' and saved['task'] == '' and saved['limit'] == 1
+    assert 'waits for tasks/530-short-workspace-database-phases.md: planned' in saved['recovery_reason']
+    assert saved['notes'] == notes
+    prompts = []
+    def execute(repo, folder, prompt, *unused):
+        prompts.append(prompt)
+        return dict(status='no_work', task_file='', summary='Inspected prerequisite', checks=[], next_action='')
+    monkeypatch.setattr(runner, 'execute', execute)
+    assert runner.run_queue(SimpleNamespace(run_id=saved['id'], task=None, instructions_file=None), env.config.repo, env.config.state) == 0
+    assert len(prompts) == 1 and 'Runner recovery objective' in prompts[0]
+    if notes:
+        assert prompts[0].endswith(notes + '\n')
+    else:
+        assert 'Current operator instructions' not in prompts[0]
+    assert journal.run(old['id'])['status'] == 'blocked'
+    assert runner_queue.metadata(env.config.repo, old['task'])['status'] == 'blocked'
+    assert journal.pending()['task'] == old['task']
+    env.systemd.units[saved['unit']] = 'inactive'
+    assert post(env, f'/runs/{saved["id"]}/resume', notes='').status_code == 303
+    assert journal.latest()['recovery_reason'] == saved['recovery_reason']
+
+
+def test_rejected_start_redirects_to_refresh_safe_private_form(environment):
+    env = environment
+    response = env.client.post('/start', data={'csrf': env.config.csrf, 'model': 'bad model', 'notes': '<Keep my prompt>'},
+                               headers={'Origin': env.config.origin})
+    assert response.status_code == 303
+    location = response.headers['location']
+    assert location.startswith('/?draft=') and 'Keep' not in location and env.config.csrf not in location
+    for unused in range(3):
+        page = env.client.get(location)
+        assert page.status_code == 400 and page.request.method == 'GET'
+        assert '&lt;Keep my prompt&gt;' in page.text and 'Enter a model ID' in page.text
+    assert not env.controller.journal.latest() and not env.systemd.launches
+    with env.controller.journal.connect() as db:
+        payload = db.execute('SELECT payload FROM form_drafts').fetchone()[0]
+        assert env.config.csrf not in payload
+    assert env.client.get('/start').headers['location'] == '/'
+
+
+def test_form_drafts_are_bounded_and_scoped_to_their_get_page(environment):
+    journal = environment.controller.journal
+    first = journal.save_form('/', {'notes': 'Private note'}, 'Invalid model')
+    with pytest.raises(ValueError, match='expired'):
+        journal.form('/runs/' + 'a' * 32, first)
+    for unused in range(30):
+        last = journal.save_form('/', {'notes': 'Private note'}, 'Invalid model')
+    with pytest.raises(ValueError, match='expired'):
+        journal.form('/', first)
+    assert journal.form('/', last)['form']['notes'] == 'Private note'
+    with journal.connect() as db:
+        assert db.execute('SELECT count(*) FROM form_drafts').fetchone()[0] == 30
+    with pytest.raises(ValueError, match='128 KiB'):
+        journal.save_form('/', {'notes': 'x' * 131072}, 'Invalid model')
+
+
+@pytest.mark.parametrize('mode', ['continue', 'queue', 'instruction'])
+def test_every_start_mode_is_rejected_while_a_run_is_active(environment, mode):
+    env = environment
+    ident = launch(env, notes='Original run note')
+    response = post(env, mode=mode, notes='Do not start this')
+    assert response.status_code == 400 and 'already active' in response.text
+    assert env.controller.journal.latest()['id'] == ident
+    assert env.controller.journal.run(ident)['notes'] == 'Original run note'
+    assert len(env.systemd.launches) == 1
 

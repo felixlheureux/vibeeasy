@@ -23,7 +23,7 @@ class Journal:
         os.close(descriptor)
         self.path.chmod(0o600)
         with self.connect() as db:
-            if db.execute('PRAGMA user_version').fetchone()[0] not in (0, 1, 2):
+            if db.execute('PRAGMA user_version').fetchone()[0] not in (0, 1, 2, 3):
                 raise ValueError('Unsupported execution journal version.')
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS runs (
@@ -45,6 +45,10 @@ class Journal:
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS one_running_attempt_per_run ON attempts(run_id) WHERE status='running';
                 CREATE TABLE IF NOT EXISTS imports (path TEXT PRIMARY KEY);
+                CREATE TABLE IF NOT EXISTS form_drafts (
+                    id TEXT PRIMARY KEY, created_at REAL NOT NULL, path TEXT NOT NULL,
+                    payload TEXT NOT NULL CHECK(length(CAST(payload AS BLOB)) <= 131072)
+                );
             ''')
             # Upgrade existing VM journals in place; preserve every attempt and note.
             db.execute('BEGIN IMMEDIATE')
@@ -52,7 +56,9 @@ class Journal:
             if 'kind' not in columns:
                 db.execute("ALTER TABLE runs ADD COLUMN kind TEXT NOT NULL DEFAULT 'task'")
                 db.execute("ALTER TABLE runs ADD COLUMN parent_run_id TEXT NOT NULL DEFAULT ''")
-            db.execute('PRAGMA user_version=2')
+            if 'recovery_reason' not in columns:
+                db.execute("ALTER TABLE runs ADD COLUMN recovery_reason TEXT NOT NULL DEFAULT ''")
+            db.execute('PRAGMA user_version=3')
 
     @contextmanager
     def connect(self):
@@ -86,17 +92,36 @@ class Journal:
         with self.connect() as db:
             return [self.row(row) for row in db.execute('SELECT * FROM runs WHERE legacy=0 ORDER BY created_at DESC LIMIT ?', (limit,))]
 
-    def create_run(self, model, reasoning, limit, task, notes, explicit_task='', unit=False, kind='task', parent_run_id=''):
-        if kind not in {'task', 'instruction'} or (kind == 'instruction' and (limit != 1 or not notes.strip())):
+    def create_run(self, model, reasoning, limit, task, notes, explicit_task='', unit=False, kind='task', parent_run_id='', recovery_reason=''):
+        if kind not in {'task', 'instruction'} or (kind == 'instruction' and (limit != 1 or not (notes.strip() or recovery_reason))):
             raise ValueError('An instruction run needs instructions and exactly one invocation.')
         ident = uuid.uuid4().hex
         record = dict(id=ident, unit='vibeeasy-runner-' + ident + '.service' if unit else '',
                       created_at=time.time(), model=model, reasoning=reasoning, task_limit=limit,
-                      task=task, explicit_task=explicit_task, notes=notes, kind=kind, parent_run_id=parent_run_id)
+                      task=task, explicit_task=explicit_task, notes=notes, kind=kind, parent_run_id=parent_run_id,
+                      recovery_reason=recovery_reason)
         with self.connect() as db:
             columns = ','.join(record)
             db.execute(f'INSERT INTO runs ({columns}) VALUES ({",".join("?" for _ in record)})', tuple(record.values()))
         return self.run(ident)
+
+    def save_form(self, path, form, error):
+        values = {key: form[key] for key in ('model', 'reasoning', 'limit', 'task', 'notes', 'resume', 'mode') if key in form}
+        payload = json.dumps({'form': values, 'error': str(error)[:2000]}, ensure_ascii=False)
+        if len(payload.encode('utf-8')) > 131072:
+            raise ValueError('Saved form exceeds 128 KiB.')
+        ident = uuid.uuid4().hex
+        with self.connect() as db:
+            db.execute('INSERT INTO form_drafts VALUES(?,?,?,?)', (ident, time.time(), path, payload))
+            db.execute('DELETE FROM form_drafts WHERE id NOT IN (SELECT id FROM form_drafts ORDER BY created_at DESC, id DESC LIMIT 30)')
+        return ident
+
+    def form(self, path, ident):
+        with self.connect() as db:
+            row = db.execute('SELECT payload FROM form_drafts WHERE id=? AND path=?', (ident, path)).fetchone()
+        if not row:
+            raise ValueError('Saved form expired. Open the current run or overview.')
+        return json.loads(row['payload'])
 
     def update_run(self, ident, **values):
         allowed = {'task', 'notes', 'status', 'message', 'completed', 'stop_requested', 'started_at', 'finished_at', 'pid', 'process_identity'}
@@ -132,7 +157,7 @@ class Journal:
                 raise ValueError('Unknown run.')
             if run['stop_requested']:
                 return None
-            if run['kind'] == 'instruction' and not run['notes'].strip():
+            if run['kind'] == 'instruction' and not (run['notes'].strip() or run['recovery_reason']):
                 raise ValueError('Instruction run has no instructions; add direction before launching it again.')
             # Assignment and immutable instruction snapshot commit together, before launch.
             db.execute('UPDATE runs SET task=? WHERE id=?', (task, run_id))

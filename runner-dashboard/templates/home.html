@@ -25,7 +25,7 @@
             <option value="queue" {{ 'selected' if defaults.mode == 'queue' }}>Start from current queue</option>
             <option value="instruction" {{ 'selected' if defaults.mode == 'instruction' }}>Run my instructions</option>
           </select>
-          <span class="hint">Instruction runs work even when the queue is blocked or needs repair. They run once and do not automatically advance tasks.</span>
+          <span class="hint">Start automatically launches recovery if task admission is blocked. Your prompt is preserved; previous task evidence and holds stay intact.</span>
         </label>
         <label>
           Assignment
@@ -78,7 +78,7 @@
                     placeholder="For example: Continue the current diff. Focus on the error handling before choosing another task.">{{ notes }}</textarea>
           <span class="hint">Required for instruction runs or replacing an unfinished assignment. These take precedence over default workflow and repository instructions. Codex’s permissions and completion checks still apply.</span>
         </label>
-        <button class="button primary full" type="submit">
+        <button class="button primary full" type="submit" data-start {{ 'disabled' if current.live or current.external }}>
           {{ icon("play") }} {{ 'Continue with these settings' if request.query_params.get("resume") else 'Start run' }}<span class="button-end">{{ icon("arrow-right") }}</span>
         </button>
         <p class="hint centered">Work continues when you close the browser. The agent investigates and fixes routine failures before asking for help.</p>

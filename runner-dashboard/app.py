@@ -96,15 +96,19 @@ def create_app(config=None, systemd=None):
         return HTMLResponse(templates.get_template("error.html").render(request=request, error=message, user=config.user), status_code=503)
 
     @app.get("/", response_class=HTMLResponse)
-    def home(request: Request, resume: str = "", task: str = ""):
+    def home(request: Request, resume: str = "", task: str = "", draft: str = ""):
+        if draft:
+            saved = controller.journal.form('/', draft)
+            return page(request, 'home.html', status_code=400, nav='overview', defaults=saved['form'],
+                        notes=saved['form'].get('notes', ''), error=saved['error'], resume=saved['form'].get('resume', ''),
+                        current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
         defaults = {"model": "gpt-6-sol", "reasoning": "high", "limit": 1, "task": "", "mode": "continue"}
         notes = ""
         if resume:
             folder = controller.batch(resume)
             defaults.update(controller.journal.run(resume))
             defaults["task"] = defaults["explicit_task"]
-            defaults['mode'] = 'instruction' if defaults['kind'] == 'instruction' else 'continue'
-            notes = defaults["notes"]
+            defaults['mode'] = 'instruction' if defaults['kind'] == 'instruction' and not defaults['recovery_reason'] else 'continue'
         elif not task:
             pending = controller.journal.pending()
             latest = controller.journal.latest()
@@ -116,8 +120,7 @@ def create_app(config=None, systemd=None):
             if previous:
                 defaults.update(previous)
                 defaults['task'] = previous['explicit_task']
-                defaults['mode'] = 'instruction' if previous['kind'] == 'instruction' else 'continue'
-                notes = previous['notes']
+                defaults['mode'] = 'instruction' if previous['kind'] == 'instruction' and not previous['recovery_reason'] else 'continue'
         elif task:
             defaults["task"] = "tasks/" + tasks.task_path(config.repo, task.removeprefix("tasks/")).name
         return page(request, "home.html", nav="overview", defaults=defaults, notes=notes,
@@ -150,20 +153,31 @@ def create_app(config=None, systemd=None):
             ident = await run_in_threadpool(controller.start, form.get("model", "gpt-6-sol"), form.get("reasoning", "high"),
                                             int(form.get("limit", "1")), form.get("task", ""), form.get("notes", ""), form.get('resume', ''), form.get('mode', 'continue'))
         except (ValueError, RuntimeError, OSError) as error:
-            return page(request, 'home.html', status_code=400, nav='overview', defaults=form,
-                        notes=form.get('notes', ''), error=str(error), resume=form.get('resume', ''),
-                        current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
+            draft = controller.journal.save_form('/', form, error)
+            return RedirectResponse('/?draft=' + draft, status_code=303)
         return RedirectResponse("/runs/" + ident, status_code=303)
+
+    @app.get('/start')
+    def old_start_url():
+        return RedirectResponse('/', status_code=303)
 
     def batch_values(ident):
         folder = controller.batch(ident)
-        current = controller.run_state(controller.journal.run(ident))
+        latest = controller.current()
+        current = latest if latest.get('id') == ident else controller.run_state(controller.journal.run(ident))
         return {"run": current, "notes": current['notes'],
+                "checkout_busy": latest['live'] or latest['external'],
                 "runner_log": tail(folder / "runner.log", 16000)[0]}
 
     @app.get("/runs/{ident}", response_class=HTMLResponse)
-    def batch_page(request: Request, ident: str):
-        return page(request, "run.html", nav="overview", ident=ident, **batch_values(ident))
+    def batch_page(request: Request, ident: str, draft: str = ''):
+        values = batch_values(ident)
+        if not request.query_params.get('saved'):
+            values['notes'] = ''
+        if draft:
+            saved = controller.journal.form('/runs/' + ident, draft)
+            values.update(notes=saved['form'].get('notes', ''), error=saved['error'])
+        return page(request, "run.html", status_code=400 if draft else 200, nav="overview", ident=ident, **values)
 
     @app.get("/runs/{ident}/summary", response_class=HTMLResponse)
     def batch_summary(request: Request, ident: str):
@@ -181,19 +195,16 @@ def create_app(config=None, systemd=None):
                                                  previous['limit'], previous['explicit_task'] if mode == 'continue' else '',
                                                  notes, ident, mode)
             except (ValueError, RuntimeError, OSError) as error:
-                values = batch_values(ident)
-                values['notes'] = notes
-                return page(request, 'run.html', status_code=400, nav='overview', ident=ident,
-                            error=str(error), **values)
+                path = '/runs/' + ident
+                draft = controller.journal.save_form(path, request.state.form, error)
+                return RedirectResponse(path + '?draft=' + draft, status_code=303)
             return RedirectResponse('/runs/' + next_id, status_code=303)
         try:
             await run_in_threadpool(controller.control, ident, action, request.state.form.get("notes", ""))
         except (ValueError, RuntimeError, OSError) as error:
-            values = batch_values(ident)
-            if action == 'notes':
-                values['notes'] = request.state.form.get('notes', '')
-            return page(request, 'run.html', status_code=400, nav='overview', ident=ident,
-                        error=str(error), **values)
+            path = '/runs/' + ident
+            draft = controller.journal.save_form(path, request.state.form, error)
+            return RedirectResponse(path + '?draft=' + draft, status_code=303)
         return RedirectResponse("/runs/" + ident + ("?saved=1" if action == "notes" else ""), status_code=303)
 
     def activity_values(folder):

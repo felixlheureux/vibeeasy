@@ -61,21 +61,24 @@ a time; after it stops, choose the next action from the run's instruction form:
 
 | Control | Outcome |
 | --- | --- |
-| Continue with these instructions | Fresh conversation on the unfinished task, with new direction. For an instruction run, repeats that instruction workflow. |
+| Continue with these instructions | Fresh conversation on the unfinished task. If admission fails, launches recovery automatically with the blocker and any new prompt. |
 | Run my instructions | One operator-directed invocation, independent of queue eligibility. Investigate, repair task/queue metadata, split a prerequisite, reconcile a diff or implement explicitly directed work. Requires a prompt. |
-| Start from current queue | Re-evaluate the first eligible queue task instead of the previous assignment. When unfinished task work exists, requires instructions explaining how to handle it. |
+| Start from current queue | Re-evaluate the first eligible queue task, preserving previous work and history. If admission fails, launches recovery. |
 | Configure a new run | Choose the same three modes and change model, reasoning, task and limit. |
 
 Assignment applies only to continuation mode. Switching to current queue mode
 discards the previous explicit assignment and selects from the current manifest.
 Instruction mode disables task/limit fields, requires a prompt and runs once.
-The overview retains the latest instruction run's prompt and settings after it stops.
+New conversation forms retain execution settings but start with an empty prompt.
+Previous prompts remain in run history and immutable snapshots. Explicitly saved
+notes and rejected submissions retain their text on the relevant form.
 
-For example, if 496 stops because it needs a prerequisite, use **Run my instructions**
-to specify the approved split and ask the agent to update the task/dependencies/queue.
-After that work is verified and delivered, **Start from current queue** can assign
-the newly inserted prerequisite. The old 496 attempt remains blocked in history;
-its task remains incomplete until its own implementation and checks actually pass.
+For example, if saved task 496 waits for planned prerequisite 530, ordinary Start
+or Continue launches one recovery conversation instead of rejecting the request.
+It receives the dependency failure separately from operator instructions and
+reconciles the current queue and unfinished work. A blank prompt is allowed for
+this automatic recovery; its objective is supplied by the runner. The previous
+task stays incomplete, and holds/dependencies still constrain implementation.
 
 An instruction run can start with a held task, unmet dependency, malformed queue,
 missing task file or unassigned Git changes. It does not silently lift a human hold,
@@ -85,7 +88,9 @@ inspection-only `no_work` results are informational, not verified code delivery.
 
 If a task is active, save your new instructions, use **Stop now**, then choose the
 desired launch once it settles. The form survives polling, and a rejected launch
-keeps your typed prompt with an inline reason. No task-file status edit, journal
+keeps your typed prompt with an inline reason. Successful and rejected forms
+redirect to GET pages, so refresh never resubmits Start/Continue. Rejected forms
+use opaque draft IDs; prompts and tokens never go in URLs. No task-file status edit, journal
 reset, lock-file deletion, stash or SSH intervention is needed for these controls.
 Unavailable Codex authentication, host permissions or user systemd remain genuine
 environment failures; the dashboard does not fabricate successful launches.
@@ -137,7 +142,7 @@ process. To redirect the current task, use **Stop now**, edit the instructions o
 the run page, then choose **Continue with these instructions**. Instructions can
 also be saved after a run stops. **Continue / run again** opens this same editable
 form; **Change run settings** opens the full configuration form. The form retains the last run's model, reasoning,
-assignment, limit and latest saved note. Each attempt preserves its exact
+assignment and limit, with a fresh prompt box. Each attempt preserves its exact
 `operator-instructions.txt` and full `prompt.txt`, even if you later change the note.
 Notes are limited to 16 KiB of UTF-8 text and stay outside Git. Avoid secrets.
 
@@ -180,7 +185,8 @@ The CLI supports the same behavior:
 - **VM reboot:** the dashboard returns at boot with lingering enabled. Interrupted
   work is not restarted automatically. Open the run and choose Continue.
 
-An OS lock is shared with the CLI. A double start opens the active dashboard run.
+An OS lock is shared with the CLI. Launch controls are disabled while the checkout
+is busy, including on old run pages, and the server rejects every second launch.
 If a CLI still owns the lock, web starts are refused and its attempt remains visible
 in History. Never delete lock files or run another coding agent in this checkout.
 A lost launch acknowledgement keeps the systemd unit identity, so refresh and
@@ -203,7 +209,10 @@ token. Change the allowed login there and restart the dashboard if needed.
 State: `~/.local/state/vibeeasy-run/<checkout-hash>/journal.sqlite3` (mode 0600).
 This single SQLite journal owns runs, attempts, settings, exact assignments,
 pending notes, immutable instruction snapshots, run kind, parent run, stop requests
-and verification. The version-2 schema upgrade retains existing runs and attempts.
+and verification. The version-3 schema upgrade retains existing runs and attempts
+and stores recovery context separately from actual operator instructions. Rejected
+forms stay in the private journal, bounded to 30 drafts of up to 128 KiB each;
+drafts omit CSRF tokens and are confined to their GET page.
 Instruction runs do not release a pending task assignment; only verified task
 completion or an explicit current-queue handoff changes that assignment.
 Short transactions commit assignment/instructions before launch; no database

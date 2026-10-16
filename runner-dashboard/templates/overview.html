@@ -4,7 +4,7 @@
   <p class="hint">{{ selection.reason }}</p>
 </section>
 {% from 'base.html' import icon, badge %}
-<section class="card current-card">
+<section class="card current-card" data-checkout-busy="{{ 'true' if current.live or current.external else 'false' }}">
   <div class="card-heading">
     <h2>Current activity</h2>
     {{ badge('running' if current.live else 'idle') }}

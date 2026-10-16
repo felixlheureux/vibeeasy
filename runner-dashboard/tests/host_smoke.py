@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from runtime import Config, Controller, Systemd
@@ -66,7 +67,8 @@ with (pathlib.Path(state) / 'runner.lock').open('a') as lock:
             observed(lambda: (folder / 'ready').exists())
             restarted = Controller(config)
             assert restarted.current()['live']
-            assert restarted.start('fixture-model', 'high', 1, 'tasks/1-host.md', 'Double tap') == ident
+            with pytest.raises(ValueError, match='already active'):
+                restarted.start('fixture-model', 'high', 1, 'tasks/1-host.md', 'Double tap')
             restarted.control(ident, 'notes', 'Pending instruction')
             assert controller.journal.run(ident)['notes'] == 'Pending instruction'
             restarted.control(ident, action)
@@ -135,7 +137,7 @@ def test_real_runner_instruction_recovery_and_queue_handoff(tmp_path, monkeypatc
                         headers={'Tailscale-User-Login': config.user}, follow_redirects=False) as client:
             def post(path, notes):
                 return client.post(path, data={'csrf': config.csrf, 'notes': notes}, headers={'Origin': config.origin})
-            response = post(f'/runs/{old["id"]}/instruction', 'Repair the queue and insert prerequisite 8; preserve the held task.')
+            response = post(f'/runs/{old["id"]}/resume', 'Repair the queue and insert prerequisite 8; preserve the held task.')
             assert response.status_code == 303, response.text
             ident = response.headers['location'].split('/')[-1]
             units.append(journal.run(ident)['unit'])
@@ -144,6 +146,8 @@ def test_real_runner_instruction_recovery_and_queue_handoff(tmp_path, monkeypatc
             restarted = Controller(config)
             assert restarted.current()['live'] and restarted.runner_busy()
             rejected = post(f'/runs/{ident}/instruction', 'Keep this new prompt after rejection')
+            assert rejected.status_code == 303 and '?draft=' in rejected.headers['location']
+            rejected = client.get(rejected.headers['location'])
             assert rejected.status_code == 400 and 'Keep this new prompt after rejection' in rejected.text
             assert post(f'/runs/{ident}/notes', 'Pending note; do not replace the active snapshot').status_code == 303
             (binary / 'release-instruction').write_text('release')

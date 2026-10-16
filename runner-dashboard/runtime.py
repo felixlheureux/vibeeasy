@@ -204,44 +204,46 @@ class Controller:
         self.validate_notes(notes)
         if mode not in {'continue', 'queue', 'instruction'}:
             raise ValueError('Choose continue, current queue, or instruction run.')
-        if mode == 'instruction' and not notes.strip():
-            raise ValueError('Tell the agent what to do in this instruction run.')
         if mode == 'instruction':
             task, limit = '', 1
         elif mode == 'queue':
             task = ''
-        elif task:
-            tasks.task_path(self.config.repo, task.removeprefix("tasks/"))
-            task = "tasks/" + task.removeprefix("tasks/")
-            limit = 1
         with self.admission() as lock_fd:
             current = self.current()
             if resume and current.get('id') != resume:
                 raise ValueError('A newer run exists. Open the latest run before continuing.')
             if current["live"]:
-                if resume or mode != 'continue':
-                    raise ValueError('This run is still active. Save instructions, then Stop now before starting a fresh run.')
-                return current["id"]  # A double tap returns the same active run.
+                raise ValueError('A run is already active. Open it, or stop it before starting another run.')
             if current["external"]:
                 raise ValueError("A CLI runner still owns this checkout. Watch it here or stop it in its terminal.")
+            inherited_recovery = current.get('recovery_reason', '') if resume and current.get('kind') == 'instruction' else ''
+            if mode == 'instruction' and not (notes.strip() or inherited_recovery):
+                raise ValueError('Tell the agent what to do in this instruction run.')
             if current.get('id') and not current['live'] and current['status'] in {'interrupted', 'failed'}:
                 self.journal.settle_dead(current['id'], current['status'])
             pending = self.journal.pending()
-            if mode == 'queue' and pending and not notes.strip():
-                raise ValueError('Explain how to handle the unfinished work before assigning from the current queue.')
-            if mode != 'instruction' and not pending and not task:
-                dirty = subprocess.check_output(['git', '-C', str(self.config.repo), 'status', '--porcelain'], text=True, timeout=10)
-                ahead = subprocess.check_output(['git', '-C', str(self.config.repo), 'log', '--oneline', '@{upstream}..HEAD'], text=True, timeout=10)
-                if dirty or ahead:
-                    raise ValueError('Unassigned Git work exists. Use an instruction run to inspect/reconcile it, or explicitly assign its task.')
-            selected = '' if mode == 'instruction' else runner_queue.select(
-                self.config.repo, task, pending.get('task', '') if mode == 'continue' else '', retry_blocked=True)
-            if not selected and mode != 'instruction':
-                raise ValueError('No eligible work remains.')
+            selected, recovery_reason = '', inherited_recovery if mode == 'instruction' else ''
+            if mode != 'instruction':
+                try:
+                    if task:
+                        tasks.task_path(self.config.repo, task.removeprefix('tasks/'))
+                        task = 'tasks/' + task.removeprefix('tasks/')
+                        limit = 1
+                    if not pending and not task:
+                        dirty = subprocess.check_output(['git', '-C', str(self.config.repo), 'status', '--porcelain'], text=True, timeout=10)
+                        ahead = subprocess.check_output(['git', '-C', str(self.config.repo), 'log', '--oneline', '@{upstream}..HEAD'], text=True, timeout=10)
+                        if dirty or ahead:
+                            raise ValueError('Unassigned Git work must be inspected and reconciled before task admission.')
+                    selected = runner_queue.select(self.config.repo, task, pending.get('task', '') if mode == 'continue' else '', retry_blocked=True)
+                    if not selected:
+                        raise ValueError('No eligible task remains in the current queue.')
+                except (ValueError, OSError, subprocess.SubprocessError) as error:
+                    recovery_reason = f'Manual {mode} request for {task or pending.get("task") or "the current queue"}: {error}'[:2000]
+                    mode, task, limit = 'instruction', '', 1
             try:
                 request = self.journal.create_run(model, reasoning, limit, selected, notes.strip(), task, unit=True,
                                                   kind='instruction' if mode == 'instruction' else 'task',
-                                                  parent_run_id=current.get('id', ''))
+                                                  parent_run_id=current.get('id', ''), recovery_reason=recovery_reason)
             except sqlite3.IntegrityError as error:
                 raise ValueError('Another run reserves this checkout. Refresh to inspect its state.') from error
             ident = request['id']

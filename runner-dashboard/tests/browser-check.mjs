@@ -9,6 +9,8 @@ try {
     viewport: { width: 1440, height: 1000 },
   });
   const page = await context.newPage();
+  let controlPosts = 0;
+  page.on('request', request => { if (request.method() === 'POST') controlPosts++; });
   await page.goto(`${origin}/runs/${runId}`);
   const instructions = page.locator('textarea[name="notes"]');
   const continueButton = page.getByRole("button", {
@@ -36,16 +38,22 @@ try {
   await expect(instructions).toBeInViewport();
   await page.screenshot({ path: "/tmp/runner-recovery-form.png", fullPage: true });
   await continueButton.click();
-  // The task is held: the rejected request must keep the prompt and offer a
-  // genuinely independent instruction run, not the same admission loop again.
-  await expect(page.getByRole('alert')).toContainText('on human hold');
-  await expect(instructions).toHaveValue(prompt);
-  await page.getByRole('button', { name: 'Run my instructions', exact: true }).click();
+  // Ordinary Continue must launch recovery directly, even for a held task.
   await page.waitForURL((url) => url.pathname.startsWith("/runs/") && !url.pathname.endsWith(runId));
-  await expect(instructions).toHaveValue(prompt);
+  await expect(instructions).toHaveValue('');
   await expect(continueButton).toBeDisabled();
   await expect(page.locator('#run-summary h2')).toHaveText('Instruction run');
+  await expect(page.locator('#run-summary')).toContainText('Started recovery automatically');
+  let previousPosts = controlPosts;
+  await page.reload();
+  await expect(instructions).toHaveValue('');
+  assert.equal(controlPosts, previousPosts, 'Refreshing a started run only sends GET');
   const instructionId = new URL(page.url()).pathname.split('/').at(-1);
+  await page.goto(`${origin}/`);
+  await expect(page.locator('[data-start]')).toBeDisabled();
+  await expect(instructions).toHaveValue('');
+  await page.goto(`${origin}/runs/${runId}`);
+  for (const button of await page.locator('[data-continue]').all()) await expect(button).toBeDisabled();
   const replanned = await context.request.post(`${origin}/fixture/replan`, {
     headers: { Origin: origin }, form: { csrf: "test-csrf-token" },
   });
@@ -54,7 +62,8 @@ try {
   const mode = page.getByRole('combobox', { name: 'Run mode' });
   const assignment = page.getByRole('textbox', { name: /^Assignment\b/ });
   const limit = page.getByRole('spinbutton', { name: 'Task limit' });
-  await expect(mode).toHaveValue('instruction');
+  await expect(mode).toHaveValue('continue');
+  await mode.selectOption('instruction');
   await expect(assignment).toBeDisabled();
   await expect(limit).toBeDisabled();
   await expect(instructions).toHaveAttribute('required', '');
@@ -66,6 +75,18 @@ try {
   await expect(assignment).toBeDisabled();
   await expect(limit).toBeEnabled();
   await instructions.fill('Implement prerequisite 8 and preserve the held task.');
+  const model = page.getByRole('textbox', { name: /^Model\b/ });
+  const originalModel = await model.inputValue();
+  await model.fill('invalid model!');
+  await page.locator('form[action="/start"] button[type="submit"]').click();
+  await expect(page.getByRole('alert')).toContainText('Enter a model ID');
+  assert.equal(new URL(page.url()).pathname, '/');
+  assert.ok(new URL(page.url()).searchParams.has('draft'));
+  previousPosts = controlPosts;
+  await page.reload();
+  await expect(instructions).toHaveValue('Implement prerequisite 8 and preserve the held task.');
+  assert.equal(controlPosts, previousPosts, 'Refreshing a rejected start only sends GET');
+  await model.fill(originalModel);
   await page.locator('form[action="/start"] button[type="submit"]').click();
   await page.waitForURL((url) => url.pathname.startsWith('/runs/'));
   await expect(page.locator('#run-summary h2')).toHaveText('tasks/8-prerequisite.md');
