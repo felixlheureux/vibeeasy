@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [329](329-workflow-recovery-proof-consolidation.md), [324](324-test-performance-baseline-and-proof-inventory.md)
 **Open questions:** none
@@ -111,12 +111,12 @@ Review the remainder of that file for fixture coupling: equal-timestamp keyset p
 
 ## Behavior and acceptance
 
-- [ ] AC1: all tests in both affected files have explicit prerequisites and no prior-`it` dependency;
-- [ ] AC2: every retained service/IDE/discovery assertion and in-test race remains; archived-state-only removals are explicitly mapped to 515/516, without recreating that feature;
-- [ ] AC3: the summary no-leak case always inspects known nonempty data;
-- [ ] AC4: page/search/order cases are stable under unrelated fixture data and reordered execution;
-- [ ] AC5: selected, full and supported shuffled runs pass with no owned row/connection leak;
-- [ ] AC6: fresh full gate passes without production, quota or scheduling changes.
+- [x] AC1: all tests in both affected files have explicit prerequisites and no prior-`it` dependency;
+- [x] AC2: every retained service/IDE/discovery assertion and in-test race remains; archived-state-only removals are explicitly mapped to 515/516, without recreating that feature;
+- [x] AC3: the summary no-leak case always inspects known nonempty data;
+- [x] AC4: page/search/order cases are stable under unrelated fixture data and reordered execution;
+- [x] AC5: selected, full and supported shuffled runs pass with no owned row/connection leak;
+- [x] AC6: fresh full gate passes without production, quota or scheduling changes.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -174,3 +174,34 @@ Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh t
 Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
 ### Task-specific evidence and stopping boundary
+
+**Starting state and owner map (2026-10-16).** `main` at `cbce168b` matched `origin/main`; index, worktree and untracked list were empty. 329 and 324 were complete. No 497 changes survived in this checkout. The installed runner is Vitest 4.1.11; its help confirms `--sequence.shuffle.tests` and `--sequence.seed`. Real `ProjectsService` and the existing migrated PostgreSQL Testcontainer remain the proof boundary. No provider or product dependency changed, so external dependency research was inapplicable.
+
+**Reproduction and implementation (AC1–AC4).** Before editing, selecting `reclaims expired idempotency keys` failed on the missing Workspace FK; selecting `public summaries omit` failed its nonempty assertion (`0 > 0`). The lifecycle suite now establishes its unique user/Workspace/membership in `beforeAll` instead of its first business test. Its first test still proves create/get/list, replay, membership denial, IDE App descriptor/Database/Accounts composition, authorization before Sandbox contact and no extra foreign-user Sandbox call. Its one-key count now filters by that test's key, so unrelated scenario keys cannot change the result. The discovery suite creates its unique two-user/two-Workspace membership fixture per case and removes only those exact IDs after each case. The summary case inserts a known Project and asserts its public ID is in the nonempty result before checking every public field and forbidden internal/provider field. Per-case Workspace scope keeps pagination, literal search, passive activity and user-isolation rows independent under reordering. Original `Promise.all` races and all nine plus seven test titles/assertions remain. Archive/reopen and archived-filter-only cases had already been retired by 515/516; this task neither restored them nor removed ordinary name/slug uniqueness.
+
+**Title-by-title selected proof (AC1–AC5).** Each row ran as the only discovered test in a fresh `corepack pnpm exec vitest run --config vitest.integration.config.ts <file> -t '<escaped exact title>$'` invocation from `apps/platform`, with a fresh migrated PostgreSQL Testcontainer. Each result was 1 passed; other titles were skipped by the selector, not counted as full acceptance.
+
+| File | Exact selected title | Result |
+| --- | --- | --- |
+| `projects.integration.test.ts` | creates one project without a repository, replays the same key, and enforces membership | 1/1 passed |
+| same | reclaims expired idempotency keys and creates a new project | 1/1 passed |
+| same | honors explicit App, Basic, Website, Game selectors without aliasing | 1/1 passed |
+| same | converges concurrent creation requests using the same idempotency key | 1/1 passed |
+| same | creates a project naturally with only name (no workspace_id, no idempotency_key) | 1/1 passed |
+| same | converges concurrent creation with the same name without idempotency keys | 1/1 passed |
+| same | recovers identical project on repeat/lost-response intent without creating a duplicate Project | 1/1 passed |
+| same | recovers a retained PostgreSQL intent without repository provisioning | 1/1 passed |
+| same | recovers an existing identical creation intent | 1/1 passed |
+| `projects-discovery.integration.test.ts` | resolves personal workspace server-side without workspace input and isolates users | 1/1 passed |
+| same | public summaries omit workspace, provider, and internal identities | 1/1 passed |
+| same | performs deterministic equal-timestamp keyset pagination with unique tie-breaking | 1/1 passed |
+| same | enforces pagination bounds and limits before query execution | 1/1 passed |
+| same | validates cursor integrity, size bounds, and query/workspace bindings | 1/1 passed |
+| same | executes literal case-insensitive lexical search including %, _, and backslash edge cases | 1/1 passed |
+| same | passive list, search, and inspect leave last_activity_at unchanged | 1/1 passed |
+
+**Combined and failure proof (AC3–AC5).** The two-file command in the verification ladder passed 16/16 in 6.69s before the key-count correction. Installed Vitest shuffle command `corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.integration.config.ts tests/integration/projects.integration.test.ts tests/integration/projects-discovery.integration.test.ts --sequence.shuffle.tests --sequence.seed=330` first exposed that shared-actor count (2 rather than 1); after scoping it to the owned key, the same command passed 16/16 in 6.18s. Temporary assertion-failure probes in each file produced only the deliberate failure while teardown queries confirmed exact owned user/Workspace IDs absent. Temporary partial-setup probes, failing after the first user insert, likewise produced only the deliberate setup failure while teardown verified that user and Workspace IDs were absent. Probe bytes were restored; the first probe driver's expected Vitest result-class check was corrected from failed test to failed suite for `beforeAll` (the observed cleanup had passed). The Testcontainer stopped after each invocation; `docker ps --filter ancestor=postgres:18-alpine` showed no remaining container. Focused selection is reliable for debugging; no reduction of the 16-case full-suite denominator or speedup is claimed. The one-case lifecycle baseline was 6.39s versus 6.69s for the first two-file run, so starting/migrating PostgreSQL dominates small selections.
+
+**Final local acceptance (AC6).** On the restored source candidate, `corepack pnpm check:architecture`, `corepack pnpm --filter @vibeeasy/platform typecheck`, targeted Biome, and `git diff --check` passed. Fresh `corepack pnpm check --summarize` passed **32/32 tasks, zero cached, 8m9.292s**, including both affected files in the PostgreSQL integration lane and the complete local graph. This was local proof only; no cloud/provider/host acceptance, deployment, migration/reset of a remote database or infrastructure apply ran. No production code, quota, scheduling or runner configuration changed.
+
+**Cleanup, docs and delivery boundary.** Exact-ID deletion is attempted for every owned Workspace and user even after partial setup; independent cleanup failures are aggregated and the database handle closes in `finally` (lifecycle) or `afterAll` (discovery). No debug probe or owned process/container remains. Docs impact: no active testing, setup, product, configuration or architecture contract changed; this completion record and the generated queue view are the only documentation changes. Open questions: none. Delivery target is `origin/main`; final response supplies the commit SHA and remote verification.

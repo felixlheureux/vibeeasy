@@ -1,7 +1,7 @@
 import { formatProjectId, newUuidV7, parseId } from "@vibeeasy/contracts";
 import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
-import { afterAll, describe, expect, inject, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import type { Env } from "../../src/env.js";
 import type { VibeEasyError } from "../../src/errors.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
@@ -32,15 +32,7 @@ describe("projects service with PostgreSQL", async () => {
     maxProjectsPerWorkspace: 100,
   });
 
-  afterAll(async () => {
-    await db
-      .delete(schema.workspaces)
-      .where(eq(schema.workspaces.id, workspaceId));
-    await db.delete(schema.user).where(eq(schema.user.id, actorId));
-    await dbHandle.close();
-  });
-
-  it("creates one project without a repository, replays the same key, and enforces membership", async () => {
+  beforeAll(async () => {
     await db.insert(schema.user).values({
       id: actorId,
       name: "Integration actor",
@@ -56,7 +48,32 @@ describe("projects service with PostgreSQL", async () => {
       userId: actorId,
       role: "owner",
     });
+  });
 
+  afterAll(async () => {
+    try {
+      const failures: unknown[] = [];
+      for (const remove of [
+        () =>
+          db
+            .delete(schema.workspaces)
+            .where(eq(schema.workspaces.id, workspaceId)),
+        () => db.delete(schema.user).where(eq(schema.user.id, actorId)),
+      ]) {
+        try {
+          await remove();
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      if (failures.length > 0)
+        throw new AggregateError(failures, "Project fixture cleanup failed");
+    } finally {
+      await dbHandle.close();
+    }
+  });
+
+  it("creates one project without a repository, replays the same key, and enforces membership", async () => {
     const command = {
       name: projectName,
       idempotency_key: newUuidV7(),
@@ -139,6 +156,7 @@ describe("projects service with PostgreSQL", async () => {
         and(
           eq(schema.idempotencyKeys.workspaceId, workspaceId),
           eq(schema.idempotencyKeys.actorId, actorId),
+          eq(schema.idempotencyKeys.key, command.idempotency_key),
         ),
       );
     expect(keys).toHaveLength(1);

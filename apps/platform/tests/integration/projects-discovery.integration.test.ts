@@ -5,7 +5,15 @@ import {
 } from "@vibeeasy/contracts";
 import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+} from "vitest";
 import { ProjectsService } from "../../src/projects/service.js";
 
 describe("natural project discovery, search, and activity ordering (PostgreSQL)", async () => {
@@ -21,7 +29,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
 
   const service = new ProjectsService(db);
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     // Seed User 1 & Personal Workspace 1
     await db.insert(schema.user).values({
       id: user1.id,
@@ -57,15 +65,34 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
     });
   });
 
+  afterEach(async () => {
+    const failures: unknown[] = [];
+    for (const remove of [
+      () =>
+        db
+          .delete(schema.workspaces)
+          .where(eq(schema.workspaces.id, workspace1Id)),
+      () =>
+        db
+          .delete(schema.workspaces)
+          .where(eq(schema.workspaces.id, workspace2Id)),
+      () => db.delete(schema.user).where(eq(schema.user.id, user1.id)),
+      () => db.delete(schema.user).where(eq(schema.user.id, user2.id)),
+    ]) {
+      try {
+        await remove();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0)
+      throw new AggregateError(
+        failures,
+        "Project discovery fixture cleanup failed",
+      );
+  });
+
   afterAll(async () => {
-    await db
-      .delete(schema.workspaces)
-      .where(eq(schema.workspaces.id, workspace1Id));
-    await db
-      .delete(schema.workspaces)
-      .where(eq(schema.workspaces.id, workspace2Id));
-    await db.delete(schema.user).where(eq(schema.user.id, user1.id));
-    await db.delete(schema.user).where(eq(schema.user.id, user2.id));
     await dbHandle.close();
   });
 
@@ -125,8 +152,19 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
   });
 
   it("public summaries omit workspace, provider, and internal identities", async () => {
+    const summaryProjectId = newUuidV7();
+    await db.insert(schema.projects).values({
+      databaseEnabled: true,
+      id: summaryProjectId,
+      workspaceId: workspace1Id,
+      name: "Public summary fixture",
+      slug: `public-summary-${summaryProjectId}`,
+    });
     const list = await service.list({ userId: user1.id });
     expect(list.projects.length).toBeGreaterThan(0);
+    expect(list.projects.map((project) => project.id)).toContain(
+      formatProjectId(summaryProjectId),
+    );
 
     for (const project of list.projects) {
       expect(project.id).toMatch(/^prj_[0-9a-z]{26}$/);
