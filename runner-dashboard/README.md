@@ -74,7 +74,8 @@ used. Rejected submissions retain the operator’s explicit choices and prompt.
 activity, results, instruction snapshots and private log downloads. There is no
 separate attempt page or continuation panel. A run that contains several tasks
 has links under Run details to inspect each task on that same page. Current/latest
-run and History links make navigation explicit. Historical CLI logs use this view
+run and History links make navigation explicit. History offers Current run while
+work is active, or Start a run when idle, never both. Historical CLI logs use this view
 with their original unverified status and unrecorded settings intact.
 
 For example, if saved task 496 waits for planned prerequisite 530, ordinary Start
@@ -264,8 +265,8 @@ the user service and runner. Re-run it after moving Node/Codex installations.
 To update, first stop/finish the active run, `git pull --ff-only`, then rerun the
 installer. Dashboard restarts leave the separate run unit alive, but updating the
 runner/repo during an active task is unsupported. Dashboard shutdown gives open
-event streams five seconds to finish, then cancels them so a restart can settle. Python processes load their
-version at startup. No automatic self-update is performed.
+event streams five seconds to finish, then cancels them so a restart can settle. Python code and the full template set load together at startup; template edits
+remain invisible until the dashboard restarts. No automatic self-update is performed.
 
 ## Implementation and trust boundary
 

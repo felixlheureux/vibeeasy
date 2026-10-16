@@ -4,8 +4,13 @@
     <h1>Run history</h1>
     <p>Open a run to see its activity and results.</p>
     <div class="inline-actions">
-      <a class="button primary" href="/">{{ icon("play") }} Start a run</a>
-      {% if current.id %}<a class="button secondary" href="/runs/{{ current.id }}">{{ 'Current run' if current.live else 'Latest run' }}</a>{% endif %}
+      {% if current.live %}
+        <a class="button primary" href="/runs/{{ current.id }}">{{ icon("radio") }} Current run</a>
+      {% elif current.external %}
+        <p class="hint">Work is running from the terminal. <a class="text-link" href="/">View overview</a></p>
+      {% else %}
+        <a class="button primary" href="/">{{ icon("play") }} Start a run</a>
+      {% endif %}
     </div>
   </div>
   <section class="card">{% include "run_rows.html" %}</section>

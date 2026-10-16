@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from jinja2 import UndefinedError
 from starlette.requests import Request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -1266,6 +1267,7 @@ def test_history_and_home_link_only_to_the_single_run_view(environment):
     assert history.status_code == 200
     assert f'href="/runs/{old}"' in history.text and f'href="/runs/{current}"' in history.text
     assert 'Task attempts' not in history.text and '/attempts/' not in history.text
+    assert 'Current run' in history.text and 'Start a run' not in history.text
     home = env.client.get('/').text
     assert 'Recent runs' in home and '/attempts/' not in home
     page = env.client.get('/runs/' + old).text
@@ -1316,3 +1318,41 @@ def test_next_task_preview_and_default_follow_the_current_queue(environment):
     response = post(env, mode='queue', notes='Implement the prerequisite and preserve unfinished work.')
     assert response.status_code == 303
     assert env.controller.journal.latest()['task'] == 'tasks/8-prerequisite.md'
+
+
+def test_history_offers_start_only_when_checkout_is_idle(environment):
+    env = environment
+    ident = launch(env)
+    active = env.client.get('/history')
+    assert 'Current run' in active.text and 'Start a run' not in active.text
+    env.controller.journal.update_run(ident, status='interrupted')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    idle = env.client.get('/history')
+    assert 'Start a run' in idle.text and 'Current run' not in idle.text
+    with (env.config.state / 'runner.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        external = env.client.get('/history')
+        assert 'Start a run' not in external.text
+        assert 'Work is running from the terminal' in external.text
+
+
+def test_running_dashboard_keeps_all_templates_until_restart(tmp_path):
+    source = Path(__file__).resolve().parents[1]
+    snapshot = tmp_path / 'dashboard'
+    snapshot.mkdir()
+    shutil.copyfile(source / 'app.py', snapshot / 'app.py')
+    shutil.copytree(source / 'templates', snapshot / 'templates')
+    def load_snapshot():
+        spec = importlib.util.spec_from_file_location('dashboard_template_snapshot', snapshot / 'app.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    loaded = load_snapshot()
+    # Even an unvisited page must retain the template compiled with its Python code.
+    (snapshot / 'templates/history.html').write_text('{{ missing_from_old_code.value }}')
+    html = loaded.templates.get_template('history.html').render(
+        request=SimpleNamespace(), current={}, batches=[], nav='history', user='fixture')
+    assert 'Run history' in html
+    restarted = load_snapshot()
+    with pytest.raises(UndefinedError, match='missing_from_old_code'):
+        restarted.templates.get_template('history.html').render()

@@ -23,6 +23,12 @@ import tasks
 ROOT = Path(__file__).parent
 templates = Jinja2Templates(directory=ROOT / "templates")
 templates.env.filters["date"] = lambda value: datetime.fromtimestamp(value).astimezone().strftime("%b %d · %H:%M %Z") if value else "—"
+# Capture the complete template set with this process's Python code, including pages
+# nobody has opened yet. Source edits take effect together on the next restart.
+templates.env.auto_reload = False
+for template_name in templates.env.list_templates():
+    templates.get_template(template_name)
+
 
 
 def load_config():
