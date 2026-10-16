@@ -1,17 +1,49 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { checkTestConventions } from "../scripts/check-test-conventions.ts";
 
 describe("testing architecture and convention regression check", () => {
-  it("passes against current repository", () => {
-    const result = checkTestConventions();
-    expect(result.ok).toBe(true);
-    expect(result.errors).toEqual([]);
-    expect(result.details.cloudTestFiles.length).toBeGreaterThanOrEqual(1);
-    expect(result.details.checkedPackages).toContain("apps/platform");
-    expect(result.details.checkedPackages).toContain("root");
+  it("passes against a controlled repository fixture", () => {
+    const rootDir = mkdtempSync(join(tmpdir(), "vibeeasy-test-conv-positive-"));
+    const files = {
+      "package.json": { scripts: { test: "vitest run", check: "pnpm test" } },
+      "apps/platform/package.json": {
+        scripts: {
+          test: "vitest run",
+          "test:unit": "vitest run src/",
+          "test:integration": "vitest run --config vitest.integration.config.ts",
+          "test:runtime": "vitest run --config vitest.runtime.config.ts",
+        },
+      },
+    };
+    try {
+      for (const [file, value] of Object.entries(files)) {
+        const path = join(rootDir, file);
+        mkdirSync(join(path, ".."), { recursive: true });
+        writeFileSync(path, JSON.stringify(value));
+      }
+      const cloudTest = "tests/cloud/fixture.cloud.test.ts";
+      const cloudPath = join(rootDir, cloudTest);
+      mkdirSync(join(cloudPath, ".."), { recursive: true });
+      writeFileSync(cloudPath, "export {};\n");
+      writeFileSync(join(rootDir, "apps/platform/vitest.integration.config.ts"), 'export const include = ["tests/integration/"];\n');
+      writeFileSync(join(rootDir, "apps/platform/vitest.runtime.config.ts"), 'export const include = ["tests/runtime/"];\n');
+
+      const result = checkTestConventions({ rootDir });
+      expect(result.ok).toBe(true);
+      expect(result.errors).toEqual([]);
+      expect(result.details.cloudTestFiles).toEqual([cloudTest]);
+      expect(result.details.checkedPackages).toEqual(["root", "apps/platform"]);
+
+      writeFileSync(join(rootDir, "apps/platform/vitest.integration.config.ts"), 'export const include = ["tests/runtime/"];\n');
+      expect(checkTestConventions({ rootDir }).errors).toContain(
+        "vitest.integration.config.ts must target tests/integration/",
+      );
+    } finally {
+      rmSync(rootDir, { recursive: true, force: true });
+    }
   });
 
   describe("failure detection against known-bad samples", () => {

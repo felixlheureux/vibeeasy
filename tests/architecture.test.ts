@@ -1,6 +1,7 @@
 import {
   copyFileSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -11,12 +12,45 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { checkArchitecture } from "../scripts/check-architecture.ts";
 
 describe("architecture and boundary enforcement", () => {
-  it("passes against current repository", () => {
-    const result = checkArchitecture();
-    expect(result.ok).toBe(true);
-    expect(result.errors).toEqual([]);
-    expect(result.details.checkedFilesCount).toBeGreaterThan(10);
-    expect(result.details.enforcedRules.length).toBeGreaterThan(0);
+  it("passes against a controlled repository fixture", () => {
+    const rootDir = mkdtempSync(join(tmpdir(), "vibeeasy-arch-positive-"));
+    const files = [
+      "apps/dispatch/src/index.ts",
+      "apps/platform/src/projects/service.ts",
+      "packages/contracts/src/project.ts",
+      "packages/db/src/schema/project.ts",
+      "packages/ui/src/button.tsx",
+    ];
+    try {
+      for (const file of files) {
+        const path = join(rootDir, file);
+        mkdirSync(join(path, ".."), { recursive: true });
+        writeFileSync(path, "export const project = true;\n");
+      }
+
+      const result = checkArchitecture({ rootDir });
+      expect(result.ok).toBe(true);
+      expect(result.errors).toEqual([]);
+      expect(result.details.checkedFilesCount).toBe(files.length);
+      expect(result.details.enforcedRules).toContain(
+        "No runtime/provider/database imports in packages/contracts",
+      );
+      expect(result.details.enforcedRules).toContain(
+        "No apps/auth imports in platform",
+      );
+
+      writeFileSync(
+        join(rootDir, "packages/contracts/src/project.ts"),
+        'import { db } from "@vibeeasy/db";\n',
+      );
+      expect(checkArchitecture({ rootDir }).errors).toContainEqual(
+        expect.stringContaining(
+          "Contracts module packages/contracts/src/project.ts must remain pure cross-runtime",
+        ),
+      );
+    } finally {
+      rmSync(rootDir, { recursive: true, force: true });
+    }
   });
 
   describe("failure detection against boundary violations", () => {

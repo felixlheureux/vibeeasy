@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [326](326-single-execution-ax-baseline-results.md), [324](324-test-performance-baseline-and-proof-inventory.md)
 **Open questions:** none
@@ -107,12 +107,12 @@ Keep all existing synthetic negative cases: forbidden service/dependency imports
 
 ## Behavior and acceptance
 
-- [ ] AC1: all three positive behaviors and metadata contracts are exercised on controlled valid inputs;
-- [ ] AC2: every existing negative detection case remains discoverable and effective;
-- [ ] AC3: actual repository compliance runs once per checker in the complete gate;
-- [ ] AC4: fixture-root/file-existence coverage is not bypassed or made order-dependent;
-- [ ] AC5: standalone CLI failure still fails the complete gate;
-- [ ] AC6: selected/full tests, static commands and fresh full gate pass, with measured scan counts.
+- [x] AC1: all three positive behaviors and metadata contracts are exercised on controlled valid inputs;
+- [x] AC2: every existing negative detection case remains discoverable and effective;
+- [x] AC3: actual repository compliance runs once per checker in the complete gate;
+- [x] AC4: fixture-root/file-existence coverage is not bypassed or made order-dependent;
+- [x] AC5: standalone CLI failure still fails the complete gate;
+- [x] AC6: selected/full tests, static commands and fresh full gate pass, with measured scan counts.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -175,6 +175,14 @@ Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh t
 
 ## Completion record
 
-Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response.
 
 ### Task-specific evidence and stopping boundary
+
+**Candidate and preservation map (2026-10-16).** Started clean on `main` at `0900fb34` with `origin/main` at the same SHA, no staged/unstaged/untracked work and no owned test process. 324 and 326 are complete; 324's F04 ledger is the baseline. The three former `passes against current repository` positives retained their checker calls and `ok`/empty-error assertions under new controlled-fixture titles. Architecture now counts five named source files across Dispatch, Platform, Contracts, DB schema and shared UI rather than asserting a checkout-size literal; it checks rule inventory and flips the Contracts import to prove a real boundary failure. Conventions discovers exactly one fixture cloud test and both root/Platform packages with valid package/config files, then flips the integration selector to prove failure. Sandbox uses fixture-owned root and Platform manifests plus both Dockerfiles, checks exact host/shim/Node/pnpm metadata and required native/prefetch text, then removes `Builds.Dockerfile` to prove missing-file failure. Every positive root is unique and removed in `finally`, including on assertion failure. No real checkout file is mutated.
+
+**Negative and compliance map (AC2–AC5).** The original negative case inventory remains: Architecture 47 variants (including serving, source/OAuth, dependency, D1, browser, Contracts, UI and Project vocabulary); conventions six (singular path, cloud location, env file/selector and raw cloud credentials); Sandbox 13 (missing App/Basic/Website/Game prefetch, shim digest/reaper/bootstrap/tooling and mismatched/unpinned versions). The selected files ran 48/7/14 cases before and after the change. The `check:repo` shell still invokes `check:static`, which still invokes each unmodified CLI. A temporary Node filesystem probe during a complete gate observed exactly one distinct real-checkout CLI process each for `check-test-conventions.ts`, `check-architecture.ts` and `check-sandbox-version.ts`; positive tests generated none. Sandbox negatives additionally made 19 partial reads of the real `Builds.Dockerfile` through input overrides, retaining existing negative proof; these are not full default-root compliance scans. An in-memory change to the Builds prefetch text made `corepack pnpm check:static` exit 1 at `sandbox:check` with the expected missing Game prefetch violation. No repository file was changed by that fault probe.
+
+**Local verification (AC1–AC6).** Unchanged pre-edit selected files: 3 files/69 cases passed; direct real-root Architecture, conventions and Sandbox CLIs passed. New positive titles and representative negatives selected with `-t`: 3 files/9 cases passed. Complete affected files: 3 files/69 cases passed. Direct CLIs and docs check passed. An initial docs check in the tool sandbox could not spawn Python (`EPERM`); the same command passed with authorized local subprocess access. The temporary-probe complete gate passed 32/32 Turbo tasks, zero cached, in 8m13.296s; root selected 36 files/374 cases. After probe removal, the fresh uninstrumented final `corepack pnpm check --summarize` passed 32/32, zero cached, in 8m11.082s; root again selected 36 files/374 cases and `check:repo` passed. 324's earlier fresh full sample was 8m20.888s and selected checker files were 1.58s; this run's selected files were 0.759s. These are single same-scope local observations, not a claimed portable speedup. The only subsequent edits are this completion record and queue admission, checked separately with docs/queue validation.
+
+**Docs, cleanup and scope.** No active testing prose said the three positive tests check the real checkout, and the CLI compliance owner did not change, so domain-doc impact is none. Only the three owned positive bodies changed; checker rules, result semantics, CLI scripts, discovery, CI and package graph did not. The two temporary probes and counter log were removed after collection. No owned process or persistent database/container remains. No cloud/provider/hosted acceptance or deployment is claimed; this task requires local proof only. **Open questions: none.**

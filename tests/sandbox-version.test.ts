@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkSandboxVersionParity } from "../scripts/check-sandbox-version.ts";
 
@@ -53,16 +55,58 @@ describe("sandbox version parity and container bootstrap compatibility", () => {
     expect(result.errors).toContainEqual(expect.stringContaining("long-lived native sleep bootstrap"));
     expect(result.errors).toContainEqual(expect.stringContaining("install util-linux"));
   });
-  it("passes against current repository files", () => {
-    const result = checkSandboxVersionParity();
+  it("passes against controlled files with exact version and bootstrap parity", () => {
+    const rootDir = mkdtempSync(join(tmpdir(), "vibeeasy-sandbox-positive-"));
+    const platformDir = join(rootDir, "apps/platform");
+    const prefetchInputs = [
+      "COPY apps/platform/src/projects/templates/app-v1.json /tmp/app-v1.json",
+      "COPY apps/platform/src/projects/templates/basic-v1.json /tmp/basic-v1.json",
+      "node /tmp/prefetch-app.mjs /tmp/basic-v1.json",
+      "COPY apps/platform/src/projects/templates/game-v1.json /tmp/game-v1.json",
+      "node /tmp/prefetch-app.mjs /tmp/game-v1.json",
+      "COPY apps/platform/src/projects/templates/website-v1.json /tmp/website-v1.json",
+      "node /tmp/prefetch-app.mjs /tmp/website-v1.json",
+      "COPY apps/platform/image-tooling/prefetch-app.mjs /tmp/prefetch-app.mjs",
+      "RUN node /tmp/prefetch-app.mjs /tmp/app-v1.json",
+    ];
+    const dockerfile = [
+      "FROM node:24.21.0-bookworm-slim",
+      "RUN corepack enable && corepack prepare pnpm@12.5.1 --activate",
+      "COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim",
+      "RUN apt-get install \\",
+      "    tini \\",
+      "    coreutils \\",
+      "    util-linux \\",
+      "    procps \\",
+      ...prefetchInputs,
+      'ENTRYPOINT ["/usr/bin/tini", "-s", "--"]',
+      'CMD ["sleep", "infinity"]',
+    ].join("\n");
+    try {
+      mkdirSync(platformDir, { recursive: true });
+      writeFileSync(join(rootDir, "package.json"), JSON.stringify({ engines: { node: "24.x" }, packageManager: "pnpm@12.5.1" }));
+      writeFileSync(join(platformDir, "package.json"), JSON.stringify({ dependencies: { "@cloudflare/sandbox": "1.0.0" } }));
+      writeFileSync(join(platformDir, "Dockerfile"), dockerfile);
+      writeFileSync(join(platformDir, "Builds.Dockerfile"), prefetchInputs.join("\n"));
 
-    expect(result.ok).toBe(true);
-    expect(result.errors).toEqual([]);
-    expect(result.details.hostSandboxVersion).toBe("1.0.0");
-    expect(result.details.dockerSandboxVersion).toBe("1.0.0");
-    expect(result.details.nodeImageTag).toBe("24.21.0-bookworm-slim");
-    expect(result.details.dockerPnpmVersion).toBe("12.5.1");
-    expect(result.details.rootPnpmVersion).toBe("12.5.1");
+      const result = checkSandboxVersionParity({ rootDir });
+      expect(result.ok).toBe(true);
+      expect(result.errors).toEqual([]);
+      expect(result.details).toMatchObject({
+        hostSandboxVersion: "1.0.0",
+        dockerSandboxVersion: "1.0.0",
+        nodeImageTag: "24.21.0-bookworm-slim",
+        dockerPnpmVersion: "12.5.1",
+        rootPnpmVersion: "12.5.1",
+      });
+
+      rmSync(join(platformDir, "Builds.Dockerfile"));
+      expect(checkSandboxVersionParity({ rootDir }).errors).toContainEqual(
+        expect.stringContaining("Failed to check retained App cache inputs"),
+      );
+    } finally {
+      rmSync(rootDir, { recursive: true, force: true });
+    }
   });
 
   it("rejects an image that copies the Sandbox shim without its process reaper", () => {
