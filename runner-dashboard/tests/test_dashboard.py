@@ -1157,3 +1157,52 @@ def test_app_server_interactive_approval_never_defaults_to_accept(environment, t
         runner.execute(env.config.repo, folder, 'Fixture prompt', 'fixture-model')
     replies = [json.loads(line) for line in (peer / 'requests.jsonl').read_text().splitlines()]
     assert not any(r.get('result', {}).get('decision') == 'accept' for r in replies)
+
+
+def test_shipping_dashboard_shutdown_with_open_event_stream_is_bounded(environment, tmp_path):
+    import hashlib
+    import socket
+    import time
+    from urllib.request import Request, urlopen
+    from urllib.error import URLError
+    from runner_journal import Journal
+    env = environment
+    with socket.socket() as reservation:
+        reservation.bind(('127.0.0.1', 0))
+        port = reservation.getsockname()[1]
+    state = Path.home() / '.local/state/vibeeasy-run' / hashlib.sha256(str(env.config.repo).encode()).hexdigest()[:12]
+    assert not state.exists()
+    journal = Journal(state)
+    run = journal.create_run('fixture', 'high', 1, '', 'Shutdown proof', kind='instruction')
+    journal.update_run(run['id'], status='no_work')
+    (state / 'batches' / run['id']).mkdir(parents=True)
+    config = tmp_path / 'dashboard-config.json'
+    config.write_text(json.dumps(dict(repo=str(env.config.repo), user=env.config.user,
+        origin=env.config.origin, csrf='fixture', python=sys.executable, port=port)))
+    process = None
+    stream = None
+    try:
+        with (tmp_path / 'dashboard.log').open('w') as log:
+            process = subprocess.Popen([sys.executable, str(Path(__file__).resolve().parents[1] / 'app.py')],
+                env=dict(os.environ, VIBEEASY_DASHBOARD_CONFIG=str(config)), stdout=log, stderr=log)
+            deadline = time.monotonic() + 5
+            while True:
+                try:
+                    stream = urlopen(Request(f'http://127.0.0.1:{port}/runs/{run["id"]}/events',
+                        headers={'Host': 'codex-vm.example.ts.net', 'Tailscale-User-Login': env.config.user}), timeout=2)
+                    break
+                except URLError:
+                    if process.poll() is not None or time.monotonic() >= deadline:
+                        raise AssertionError((tmp_path / 'dashboard.log').read_text())
+                    time.sleep(0.02)
+            assert stream.readline().startswith(b'id: waiting')
+            process.terminate()
+            process.wait(timeout=8)  # The client deliberately leaves its SSE response open.
+            assert journal.run(run['id'])['status'] == 'no_work'
+    finally:
+        if stream:
+            stream.close()
+        if process and process.poll() is None:
+            process.kill()
+            process.wait(timeout=3)
+        shutil.rmtree(state)

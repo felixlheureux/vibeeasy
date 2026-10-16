@@ -343,5 +343,5 @@ if __name__ == "__main__":
     import uvicorn
     configuration = load_config()
     uvicorn.run(create_app(configuration), host="127.0.0.1", port=configuration.port, proxy_headers=False,
-                access_log=False, limit_concurrency=64)
+                access_log=False, limit_concurrency=64, timeout_graceful_shutdown=5)
 

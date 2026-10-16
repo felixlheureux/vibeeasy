@@ -262,7 +262,8 @@ the user service and runner. Re-run it after moving Node/Codex installations.
 
 To update, first stop/finish the active run, `git pull --ff-only`, then rerun the
 installer. Dashboard restarts leave the separate run unit alive, but updating the
-runner/repo during an active task is unsupported. Python processes load their
+runner/repo during an active task is unsupported. Dashboard shutdown gives open
+event streams five seconds to finish, then cancels them so a restart can settle. Python processes load their
 version at startup. No automatic self-update is performed.
 
 ## Implementation and trust boundary
