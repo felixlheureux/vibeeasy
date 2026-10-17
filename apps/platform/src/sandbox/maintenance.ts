@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { formatProjectId } from "@vibeeasy/contracts";
 import { createDatabaseScope, type DatabaseScope } from "../database-scope.js";
+import type { SourceSaveResult } from "../development-source/save-service.js";
 import { SourceBackupOperationIdSchema } from "../development-source-backups/record.js";
 import { type Env, getRuntimeConfig } from "../env.js";
 import { enrichError, VibeEasyError } from "../errors.js";
@@ -22,9 +23,47 @@ import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
 import { captureNativeOrigin, receiveNativeFailure } from "./native-error.js";
 import type { IdleRetirementOutcome } from "./native-io.js";
 import { assertInternalProjectId, getProjectSandbox } from "./runtime.js";
+import { createBackgroundSourceSaveService } from "./source-save-composition.js";
 
 /** Binding-only entrypoint; no HTTP route and no public maintenance selectors. */
 export class WorkspaceMaintenance extends WorkerEntrypoint<Env> {
+  /** Private operation; durable dispatch and dirty coalescing are owned by 477. */
+  async saveSource(
+    projectId: string,
+    userId: string,
+    attemptId: string,
+    capturedGeneration: number,
+  ): Promise<SourceSaveResult> {
+    assertInternalProjectId(projectId);
+    SourceBackupOperationIdSchema.parse(userId);
+    SourceBackupOperationIdSchema.parse(attemptId);
+    if (!Number.isSafeInteger(capturedGeneration) || capturedGeneration < 0)
+      throw new TypeError("Invalid captured generation");
+    const result = await createBackgroundSourceSaveService(
+      this.env,
+      projectId,
+    ).save({ projectId, userId, attemptId, capturedGeneration });
+    const origin = (cause: unknown, phase: string) =>
+      captureNativeOrigin(
+        enrichError(cause, { phase: `maintenance.source_save.${phase}` }),
+        this.env,
+        formatProjectId(projectId),
+        "maintenance.source_save",
+        undefined,
+        attemptId,
+      );
+    if (result.outcome === "failed" || result.outcome === "unknown")
+      return { ...result, cause: origin(result.cause, result.phase) };
+    if (
+      (result.outcome === "saved" || result.outcome === "no_change") &&
+      result.cleanupFailure
+    )
+      return {
+        ...result,
+        cleanupFailure: origin(result.cleanupFailure, "cleanup"),
+      };
+    return result;
+  }
   async checkpoint(
     projectId: string,
     intentId: string,

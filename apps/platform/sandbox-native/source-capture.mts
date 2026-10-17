@@ -353,10 +353,35 @@ try {
   if (mode === "capture") capture();
   else if (mode === "inspect") {
     generation();
-    const fd = fs.openSync(
-      path.join(stage, "receipt.json"),
-      fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW,
-    );
+    let fd: number;
+    try {
+      fd = fs.openSync(
+        path.join(stage, "receipt.json"),
+        fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW,
+      );
+    } catch (cause) {
+      if (
+        cause &&
+        typeof cause === "object" &&
+        "code" in cause &&
+        cause.code === "ENOENT"
+      ) {
+        try {
+          fs.lstatSync(stage);
+          throw Error("capture_stage_incomplete", { cause });
+        } catch (stageCause) {
+          if (
+            stageCause &&
+            typeof stageCause === "object" &&
+            "code" in stageCause &&
+            stageCause.code === "ENOENT"
+          )
+            throw Error("capture_receipt_absent", { cause });
+          throw stageCause;
+        }
+      }
+      throw cause;
+    }
     try {
       const stat = fs.fstatSync(fd);
       if (!stat.isFile() || stat.size > input.maxReceiptBytes)

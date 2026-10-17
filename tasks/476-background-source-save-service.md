@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [475](475-source-revision-publication-ledger.md)
 **Open questions:** none
@@ -106,12 +106,12 @@ Choose small helper names/file splits and repository-consistent test placement. 
 
 ## Behavior and acceptance
 
-- [ ] AC1: A save moves through claim, stable capture, upload and fenced publication without holding mutation admission across transfer; later edits remain pending and failed saves retain their exact evidence. Every locked decision and named milestone remains required.
-- [ ] AC2: Milestone 2's concrete deliverable (separate capture from transfer) is implemented through the canonical owners and proven.
-- [ ] AC3: Milestone 3's concrete deliverable (preserve actual failure evidence) is implemented through the canonical owners and proven.
-- [ ] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
-- [ ] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
-- [ ] AC6: Required focused/final checks and documentation are current, with exact commands, remaining external limitations and owned cleanup reported.
+- [x] AC1: A save moves through claim, stable capture, upload and fenced publication without holding mutation admission across transfer; later edits remain pending and failed saves retain their exact evidence. Every locked decision and named milestone remains required.
+- [x] AC2: Milestone 2's concrete deliverable (separate capture from transfer) is implemented through the canonical owners and proven.
+- [x] AC3: Milestone 3's concrete deliverable (preserve actual failure evidence) is implemented through the canonical owners and proven.
+- [x] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
+- [x] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
+- [x] AC6: Required focused/final checks and documentation are current, with exact commands, remaining external limitations and owned cleanup reported.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -153,6 +153,10 @@ Delete obsolete owned paths and instructions completely; map retained assertions
 
 ## Verification
 
+```runner-validation
+{"checks":["complete"]}
+```
+
 Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
 
 ### Tests / verification ladder
@@ -181,4 +185,16 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+
+### Local coding candidate, 2026-10-17
+
+Branch `main`, base `7cfffed6`, upstream `origin/main`; checkout was clean at admission and 474/475 were committed predecessors. No unrelated files or processes were found. The private maintenance operation takes a validated Project, initiating user and attempt identity; each ledger transition rechecks membership in a fresh short SQL scope. The capture lane uses a single absolute native deadline and no foreground mutation admission. The existing staged receipt is inspected on retry; only exact stage and receipt absence after the native lock settles permits capture under the same claim. A staged manifest is recorded before sequential R2 transfer. Publication alone advances the saved head, and settled stage cleanup is secondary. No public autosave schedule, status or checkpoint change is claimed.
+
+AC1–AC3 local proof: `save-service.test.ts` 8/8 passed for held upload, exact generation, no-change, stage reuse/absence, uploaded-manifest reconciliation, SQL response ambiguity, distinct manifest phase with original provider cause, and cleanup failure. `source-save-service.integration.test.ts` 1/1 passed on real PostgreSQL for closed SQL scopes during held upload, ready/head publication, no-change, committed claim recovery after absent native stage and membership revocation before publication. The first rebuilt native image `sha256:a68e34811594f26ce84d2d39d377f6794191e9d9eca3c548723bec517a00b55f` passed the complete focused file 15/15 with 31 owned creations and zero residue. The corrected final image `sha256:2d63db313c2c272348a74b4a6c0b10e16216f4e660a4440287deb7e1a4cc2106` passed the changed receipt case 1/1 (14 intentionally unselected) with 3 owned creations and zero residue; the case rejects a partial stage. AC4’s parent ledger names these cases; integrated hosted proof belongs to 490 and remains unrun. AC5’s focused platform/runtime-tooling TypeScript checks passed; existing DirectoryBackup assertions remain active. AC6’s runner-owned complete local gate passed on the candidate below.
+
+Design review: PostgreSQL remains the sole saved-head authority and ProjectSandbox the sole physical generation owner. The new service receives narrow ledger, store and capture ports and retains no Database handle. A lost R2/SQL response is inspected by the same attempt ID, and an old attempt cannot bypass ledger epoch/sequence or membership guards. Native receipt absence is classified only after the process lock and generation check; all other observation failures remain errors. Source bytes stay within the predecessor quota, while the Worker performs one sequential transfer. No obsolete production caller is removed in this child; the active checkpoint path remains until its assigned cutover. Documentation changed only the internal unselected capability description. No cloud operation, deployment or shared resource mutation occurred.
+
+Focused commands on the coding candidate: `corepack pnpm --filter @vibeeasy/platform test:unit src/development-source/save-service.test.ts` (8/8), `corepack pnpm --filter @vibeeasy/platform test:integration tests/integration/source-save-service.integration.test.ts` (1/1, real PostgreSQL through local rootless Docker), and `nsenter --target <rootlesskit-child-pid> --user --net -- corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.sandbox-native.config.ts tests/runtime/native/source-capture.runtime.test.ts` (15/15 on first image), followed by that selector with `-t 'distinguishes an absent attempt receipt'` (1/1 on the corrected final image). Local image fixtures reported zero owned residue after each settled run. Platform `tsc --noEmit`, runtime-tooling `tsc`, `check:architecture`, focused Biome, `docs:check` and `python3 scripts/runner_queue.py --check` passed. CI currently has only `workflow_dispatch`; no automatic CI or hosted provider result is claimed.
+
+Runner complete gate on candidate digest `c5f2cefc760e6cab255fa290755df213ad0b5b64f9ebf54fce0ce2aea541cfa6`: `corepack pnpm check` passed with exit 0. The runner's `validation-1-complete-terminal.json` reports matching input/start/end digests, status `passed`, 40 cases and zero failures; `validation-1-complete-report.json` records 40 attempted tasks, 35 executed successfully and 5 local cache hits. This is local proof only; integrated hosted acceptance remains assigned to 490. Closeout changed only this task's completion metadata and the queue manifest/generated view, leaving validated source and documentation inputs unchanged. Owned temporary native fixtures had zero residue; shared local development services were preserved.
 

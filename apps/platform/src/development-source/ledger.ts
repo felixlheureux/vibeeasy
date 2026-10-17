@@ -172,6 +172,85 @@ export class SourceRevisionLedger {
     });
   }
 
+  /** The previous ready revision and unresolved attempt are read in one short scope. */
+  async saveState(projectId: string, userId: string) {
+    const project = await this.authorized(this.db, projectId, userId, false);
+    const saved = project.latestSavedSourceRevisionId
+      ? await this.inspect(
+          projectId,
+          userId,
+          project.latestSavedSourceRevisionId,
+        )
+      : null;
+    if (project.latestSavedSourceRevisionId && saved?.status !== "ready")
+      throw blocked("source_saved_revision_missing");
+    return {
+      activeAttemptId: project.activeSourceAttemptId,
+      writerEpoch: project.sourceWriterEpoch,
+      savedRevision: saved?.manifestDigest ?? null,
+      savedGeneration: saved?.capturedGeneration ?? null,
+    };
+  }
+
+  /** A byte-identical capture has no new business revision. */
+  async completeNoChange(
+    projectId: string,
+    userId: string,
+    attemptId: string,
+    digest: string,
+  ) {
+    return this.db.transaction(async (tx) => {
+      const project = await this.authorized(tx, projectId, userId, true);
+      const [attempt] = await tx
+        .select()
+        .from(schema.sourceRevisions)
+        .where(
+          and(
+            eq(schema.sourceRevisions.projectId, projectId),
+            eq(schema.sourceRevisions.id, attemptId),
+          ),
+        )
+        .limit(1);
+      if (
+        attempt?.status !== "claimed" ||
+        project.activeSourceAttemptId !== attemptId ||
+        project.sourceWriterEpoch !== attempt.writerEpoch ||
+        project.sourceSaveSequence !== attempt.sequence
+      )
+        throw blocked("source_attempt_not_current");
+      const [saved] = project.latestSavedSourceRevisionId
+        ? await tx
+            .select()
+            .from(schema.sourceRevisions)
+            .where(
+              and(
+                eq(schema.sourceRevisions.projectId, projectId),
+                eq(
+                  schema.sourceRevisions.id,
+                  project.latestSavedSourceRevisionId,
+                ),
+              ),
+            )
+            .limit(1)
+        : [];
+      if (
+        saved?.status !== "ready" ||
+        saved.manifestDigest !== digest ||
+        attempt.manifestDigest !== null
+      )
+        throw blocked("source_no_change_identity_mismatch");
+      await tx
+        .update(schema.sourceRevisions)
+        .set({ status: "superseded" })
+        .where(eq(schema.sourceRevisions.id, attemptId));
+      await tx
+        .update(schema.projects)
+        .set({ activeSourceAttemptId: null })
+        .where(eq(schema.projects.id, projectId));
+      return saved;
+    });
+  }
+
   /** Capture is complete; persist expected immutable identity before any R2 PUT. */
   async stageManifest(input: {
     projectId: string;

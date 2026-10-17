@@ -113,6 +113,13 @@ async function helper(
       ]);
       if (exit !== 0) {
         const reason = new TextDecoder().decode(stderr).slice(0, 256);
+        if (
+          mode === "inspect" &&
+          /^\{"category":"capture_receipt_absent","code":"UNKNOWN"\}$/.test(
+            reason,
+          )
+        )
+          return "null";
         const category = /"category":"(capture_[a-z_]+)"/.exec(reason)?.[1];
         const busy =
           exit === 75 ||
@@ -205,20 +212,37 @@ export async function inspectSourceCapture(
   deadlineMs: number,
   quota: QuotaPolicy["workspace"] = DEFAULT_QUOTA_POLICY.workspace,
 ) {
-  return decodeReceipt(
-    await helper(
-      container,
-      "inspect",
-      attempt,
-      generation,
-      deadlineMs,
-      null,
-      quota,
-    ),
+  const raw = await helper(
+    container,
+    "inspect",
     attempt,
     generation,
+    deadlineMs,
+    null,
     quota,
   );
+  if (raw === "null") throw new Error("Native source capture receipt missing");
+  return decodeReceipt(raw, attempt, generation, quota);
+}
+
+/** Exact absent receipt after the native lock settles permits the same claim to capture. */
+export async function inspectSourceCaptureIfPresent(
+  container: NativeContainer,
+  attempt: string,
+  generation: string,
+  deadlineMs: number,
+  quota: QuotaPolicy["workspace"] = DEFAULT_QUOTA_POLICY.workspace,
+): Promise<StagedSourceCapture | null> {
+  const raw = await helper(
+    container,
+    "inspect",
+    attempt,
+    generation,
+    deadlineMs,
+    null,
+    quota,
+  );
+  return raw === "null" ? null : decodeReceipt(raw, attempt, generation, quota);
 }
 export async function openCapturedFile(
   container: NativeContainer,

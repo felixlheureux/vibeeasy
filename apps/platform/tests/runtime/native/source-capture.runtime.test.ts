@@ -47,6 +47,66 @@ async function owned(work: (stub: Stub, id: string) => Promise<void>) {
   }
 }
 
+it("distinguishes an absent attempt receipt from a retained capture", () =>
+  owned(async (stub) => {
+    await command(stub, "require('fs').writeFileSync('a.txt','saved')");
+    const observed = await stub.inspectGeneration(deadline());
+    if (!observed) throw Error("Generation missing");
+    const attempt = crypto.randomUUID();
+    expect(
+      await stub.inspectSourceCaptureIfPresent(attempt, observed, deadline()),
+    ).toBeNull();
+    const capture = await stub.captureSourceFiles(
+      attempt,
+      observed,
+      deadline(),
+    );
+    if (!capture) throw Error("Capture missing");
+    try {
+      expect(
+        await stub.inspectSourceCaptureIfPresent(attempt, observed, deadline()),
+      ).toMatchObject({ attempt, revision: capture.revision });
+    } finally {
+      await stub.releaseSourceCapture(attempt, observed, deadline());
+    }
+    const partial = crypto.randomUUID();
+    await runInDurableObject(
+      rawNativeSandbox(stub),
+      async (_instance, state) => {
+        if (!state.container) throw Error("Container missing");
+        const process = await state.container.exec(
+          [
+            "node",
+            "-e",
+            `require('fs').mkdirSync('/workspace/.vibeeasy-runtime/source-captures/${observed}/${partial}',{recursive:true})`,
+          ],
+          { cwd: "/workspace" },
+        );
+        expect(await process.exitCode).toBe(0);
+      },
+    );
+    try {
+      const failure = await runInDurableObject(
+        rawNativeSandbox(stub),
+        async (instance) => {
+          try {
+            await instance.inspectSourceCaptureIfPresent(
+              partial,
+              observed,
+              deadline(),
+            );
+            return null;
+          } catch (error) {
+            return error instanceof Error ? error.message : "unknown";
+          }
+        },
+      );
+      expect(failure).toMatch(/capture failed/);
+    } finally {
+      await stub.releaseSourceCapture(partial, observed, deadline());
+    }
+  }));
+
 it("stages only files changed from a supplied source manifest", () =>
   owned(async (stub) => {
     await command(

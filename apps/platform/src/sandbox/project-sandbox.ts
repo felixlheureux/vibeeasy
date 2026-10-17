@@ -84,6 +84,7 @@ import {
 import {
   captureSourceFiles,
   inspectSourceCapture,
+  inspectSourceCaptureIfPresent,
   openCapturedFile,
   releaseSourceCapture,
   type StagedSourceCapture,
@@ -851,6 +852,27 @@ export class ProjectSandbox extends DurableObject<Env> {
       )
         throw new Error("Native source capture generation changed");
       return inspectSourceCapture(
+        this.container,
+        attempt,
+        generation,
+        deadlineMs,
+        getQuotaPolicy(this.env).workspace,
+      );
+    });
+  }
+
+  async inspectSourceCaptureIfPresent(
+    attempt: string,
+    generation: string,
+    deadlineMs: number,
+  ) {
+    return this.observeNative("inspectSourceCaptureIfPresent", async () => {
+      if (
+        !this.container.running ||
+        generation !== (await this.physicalGeneration(deadlineMs))
+      )
+        throw new Error("Native source capture generation changed");
+      return inspectSourceCaptureIfPresent(
         this.container,
         attempt,
         generation,

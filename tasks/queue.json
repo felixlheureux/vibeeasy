@@ -27,11 +27,6 @@
       "context": "Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.",
       "tasks": [
         {
-          "file": "tasks/476-background-source-save-service.md",
-          "summary": "One background save attempt",
-          "hold": null
-        },
-        {
           "file": "tasks/477-durable-source-autosave-scheduling.md",
           "summary": "Durable coalescing and retry policy",
           "hold": null

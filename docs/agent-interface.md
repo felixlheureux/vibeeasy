@@ -373,6 +373,8 @@ Project source is rooted at `/workspace/project` via `PROJECT_DIR`.
 
 `workspace.checkpoint` succeeds after the Project's exact source revision and any configured development DB snapshot are verified durable and the checkpoint is current in PostgreSQL. Source without the canonical DB binding saves a source-only checkpoint, even when database capability is enabled. Canonical DB source with disabled capability returns `project.database_not_enabled` / `after_user_action` / `enable_project_database`, without source/provider details or automatic source edits. An uncertain capture or metadata finalization remains an inspect-first/unknown outcome. The ordinary result does not expose source-backup or snapshot storage identities.
 
+The private background source-save operation has no REST, MCP or dashboard surface yet. It composes one passive capture and publication attempt with an exact retry identity; a returned R2 upload alone does not make source saved. Public checkpoint and source-status behavior remains on its current owner until their separate cutover tasks.
+
 Project-scoped maintenance checkpoints only before eligible idle retirement; these
 safety saves are recovery-only. `workspace.checkpoint` explicitly saves and declares
 that exact checkpoint as the latest desired production release. It returns
