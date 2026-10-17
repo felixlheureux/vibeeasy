@@ -11,5 +11,6 @@ export * from "./idempotency.js";
 export * from "./production-databases.js";
 export * from "./production-migrations.js";
 export * from "./projects.js";
+export * from "./source-revisions.js";
 export * from "./templates.js";
 export * from "./workspaces.js";

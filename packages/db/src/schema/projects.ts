@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { deployments } from "./deployments.js";
 import { developmentCheckpoints } from "./development-checkpoints.js";
+import { sourceRevisions } from "./source-revisions.js";
 import { projectTemplateVersions } from "./templates.js";
 import { workspaces } from "./workspaces.js";
 
@@ -44,6 +45,14 @@ export const projects = pgTable(
     desiredDeploymentId: uuid("desired_deployment_id"),
     activeDeploymentId: uuid("active_deployment_id"),
     currentDevelopmentCheckpointId: uuid("current_development_checkpoint_id"),
+    latestSavedSourceRevisionId: uuid("latest_saved_source_revision_id"),
+    activeSourceAttemptId: uuid("active_source_attempt_id"),
+    sourceWriterEpoch: bigint("source_writer_epoch", { mode: "number" })
+      .notNull()
+      .default(0),
+    sourceSaveSequence: bigint("source_save_sequence", { mode: "number" })
+      .notNull()
+      .default(0),
     developmentCheckpointSequence: bigint("development_checkpoint_sequence", {
       mode: "number",
     })
@@ -90,6 +99,23 @@ export const projects = pgTable(
         developmentCheckpoints.id,
       ],
     }),
+    foreignKey({
+      name: "projects_latest_source_same_project_fk",
+      columns: [table.id, table.latestSavedSourceRevisionId],
+      foreignColumns: [
+        sourceRevisions.projectId,
+        sourceRevisions.readyRevisionId,
+      ],
+    }),
+    foreignKey({
+      name: "projects_active_source_same_project_fk",
+      columns: [table.id, table.activeSourceAttemptId],
+      foreignColumns: [sourceRevisions.projectId, sourceRevisions.id],
+    }),
+    check(
+      "projects_source_counters_check",
+      sql`${table.sourceWriterEpoch} >= 0 AND ${table.sourceSaveSequence} >= 0`,
+    ),
     index("projects_workspace_activity_idx").on(
       table.workspaceId,
       table.lastActivityAt.desc(),

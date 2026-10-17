@@ -232,6 +232,13 @@
       "when": 1792245600000,
       "tag": "0032_website_validation",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1792271495550,
+      "tag": "0033_abandoned_ikaris",
+      "breakpoints": true
     }
   ]
 }

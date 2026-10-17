@@ -110,7 +110,12 @@ export class DevelopmentCheckpointLedger {
   /** No pointer is a new Project only when no checkpoint attempt exists. */
   async currentForHydration(projectId: string): Promise<Checkpoint | null> {
     const [project] = await this.db
-      .select()
+      .select({
+        currentDevelopmentCheckpointId:
+          schema.projects.currentDevelopmentCheckpointId,
+        developmentCheckpointSequence:
+          schema.projects.developmentCheckpointSequence,
+      })
       .from(schema.projects)
       .where(eq(schema.projects.id, projectId))
       .limit(1);

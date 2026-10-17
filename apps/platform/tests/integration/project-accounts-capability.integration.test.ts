@@ -467,14 +467,10 @@ it("publishes preview-free descriptors only after active and archived source is 
       for (const archived of [false, true]) {
         const id = newUuidV7();
         ids.push(id);
-        await db.insert(schema.projects).values({
-          id,
-          workspaceId,
-          name: id,
-          slug: id,
-          templateVersionId,
-          databaseEnabled: false,
-        });
+        await db.$client.query(
+          "insert into projects (id, workspace_id, name, slug, template_version_id, database_enabled) values ($1, $2, $3, $3, $4, false)",
+          [id, workspaceId, id, templateVersionId],
+        );
         if (archived)
           await db.$client.query(
             "update projects set archived_at = now() where id = $1",
@@ -570,7 +566,7 @@ it("publishes preview-free descriptors only after active and archived source is 
     const retainedProjectRows = async () =>
       (
         await database.$client.query(
-          "select to_jsonb(p) - 'archived_at' as value from projects p order by id",
+          "select to_jsonb(p) - 'archived_at' - 'latest_saved_source_revision_id' - 'active_source_attempt_id' - 'source_writer_epoch' - 'source_save_sequence' as value from projects p order by id",
         )
       ).rows;
     const projectRows = await retainedProjectRows();
@@ -615,6 +611,20 @@ it("publishes preview-free descriptors only after active and archived source is 
       ),
     ).toEqual(sources);
     expect(await retainedProjectRows()).toEqual(projectRows);
+    expect(
+      (
+        await db.$client.query(
+          "select latest_saved_source_revision_id, active_source_attempt_id, source_writer_epoch, source_save_sequence from projects order by id",
+        )
+      ).rows,
+    ).toEqual(
+      ids.map(() => ({
+        latest_saved_source_revision_id: null,
+        active_source_attempt_id: null,
+        source_writer_epoch: "0",
+        source_save_sequence: "0",
+      })),
+    );
     expect(
       (
         await db.$client.query(

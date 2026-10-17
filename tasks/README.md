@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [475](475-source-revision-publication-ledger.md).**
+**Next: [476](476-background-source-save-service.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -28,7 +28,6 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 
 | Task | Outcome | Human hold |
 | --- | --- | --- |
-| [475](475-source-revision-publication-ledger.md) | Fenced revision publication | — |
 | [476](476-background-source-save-service.md) | One background save attempt | — |
 | [477](477-durable-source-autosave-scheduling.md) | Durable coalescing and retry policy | — |
 | [478](478-source-mutation-and-command-autosave.md) | Edit/command/background writer coverage | — |

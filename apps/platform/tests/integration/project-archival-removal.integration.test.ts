@@ -71,13 +71,10 @@ it("migrates ordinary and formerly archived Projects without changing owned data
       .values({ workspaceId, userId: actor.userId, role: "owner" });
     const ids = [newUuidV7(), newUuidV7()] as const;
     for (const [index, id] of ids.entries()) {
-      await db.insert(schema.projects).values({
-        id,
-        workspaceId,
-        name: `Preserved ${index}`,
-        slug: `preserved-${index}`,
-        databaseEnabled: true,
-      });
+      await db.$client.query(
+        "insert into projects (id, workspace_id, name, slug, database_enabled) values ($1, $2, $3, $4, true)",
+        [id, workspaceId, `Preserved ${index}`, `preserved-${index}`],
+      );
       if (index)
         await db.$client.query(
           "update projects set archived_at = now() where id = $1",
@@ -178,7 +175,7 @@ it("migrates ordinary and formerly archived Projects without changing owned data
         result.push(
           (
             await database.$client.query(
-              `select to_jsonb(t) - 'archived_at' as value from ${table} t order by (to_jsonb(t) - 'archived_at')::text`,
+              `select to_jsonb(t) - 'archived_at' - 'latest_saved_source_revision_id' - 'active_source_attempt_id' - 'source_writer_epoch' - 'source_save_sequence' as value from ${table} t order by (to_jsonb(t) - 'archived_at' - 'latest_saved_source_revision_id' - 'active_source_attempt_id' - 'source_writer_epoch' - 'source_save_sequence')::text`,
             )
           ).rows,
         );
@@ -187,7 +184,7 @@ it("migrates ordinary and formerly archived Projects without changing owned data
     const foreignKeys = async () =>
       (
         await database.$client.query(
-          "select conname, pg_get_constraintdef(oid) as definition from pg_constraint where contype = 'f' and connamespace = 'public'::regnamespace order by conname",
+          "select conname, pg_get_constraintdef(oid) as definition from pg_constraint where contype = 'f' and connamespace = 'public'::regnamespace and conname not in ('projects_latest_source_same_project_fk', 'projects_active_source_same_project_fk', 'source_revisions_project_id_projects_id_fk', 'source_revision_pins_project_id_projects_id_fk', 'source_revision_pins_project_revision_fk') order by conname",
         )
       ).rows;
     const before = await snapshot();

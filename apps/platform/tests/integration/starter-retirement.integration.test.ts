@@ -146,6 +146,11 @@ it("retires Starter only after active and archived ownership is removed, preserv
     }
     await migrate(db, { migrationsFolder: previous });
     await migrate(db, { migrationsFolder: previous });
+    // Current ProjectsService reads the later ledger fields, while this
+    // historical fixture intentionally stops before the App cutover.
+    await db.$client.query(
+      "alter table projects add column latest_saved_source_revision_id uuid, add column active_source_attempt_id uuid, add column source_writer_epoch bigint not null default 0, add column source_save_sequence bigint not null default 0",
+    );
     expect(
       (
         await db

@@ -101,6 +101,11 @@ it("preserves legacy unknown, defaults only future Projects and admits one monot
       JSON.stringify(stateJournal),
     );
     await migrate(db, { migrationsFolder: oldMigrations });
+    // Current ProjectsService uses the later source-ledger fields. This fixture
+    // stops before that migration to test the independent App cutover guard.
+    await db.$client.query(
+      "alter table projects add column latest_saved_source_revision_id uuid, add column active_source_attempt_id uuid, add column source_writer_epoch bigint not null default 0, add column source_save_sequence bigint not null default 0",
+    );
     const service = new ProjectsService(db);
     const concurrentService = new ProjectsService(concurrentDb);
     const id = formatProjectId(legacyId);
