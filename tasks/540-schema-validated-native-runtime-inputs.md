@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P1
 **Depends on:** [539](539-standard-semantic-jsonrpc-transport.md)
 **Open questions:** none
@@ -45,10 +45,10 @@ Routine cohesive schema/helper layout and package/image installation reuse are d
 
 ## Behavior and acceptance
 
-- [ ] AC1: Every supported native command/role/generation mode consumes a validated mode-specific type derived from one schema owner; invalid modes/fields never reach effects.
-- [ ] AC2: Existing optional/null/numeric/error semantics, protected command identity, guest privileges, cancellation, output bounds and role auth remain unchanged through real native execution.
-- [ ] AC3: The command/role intersection with filler facts and redundant field/type validators is removed; retained custom validation names its actual security/domain invariant.
-- [ ] AC4: Immutable image dependency/lock and compiler/runner gates work; focused/native/final proof and docs are current without claiming rollout.
+- [x] AC1: Every supported native command/role/generation mode consumes a validated mode-specific type derived from one schema owner; invalid modes/fields never reach effects.
+- [x] AC2: Existing optional/null/numeric/error semantics, protected command identity, guest privileges, cancellation, output bounds and role auth remain unchanged through real native execution.
+- [x] AC3: The command/role intersection with filler facts and redundant field/type validators is removed; retained custom validation names its actual security/domain invariant.
+- [x] AC4: Immutable image dependency/lock and compiler/runner gates work; focused/native/final proof and docs are current without claiming rollout.
 
 | Scenario / criterion | Expected result | Proof boundary |
 | --- | --- | --- |
@@ -91,4 +91,11 @@ Follow [delivery](../docs/task-authoring.md#completion-and-git-delivery). Exact 
 
 ## Completion record
 
-Not implemented. Record starting state; mode/caller → schema/type/AC and assertion map; exact Zod/image pin and supported API; actual manual code removed and retained trust checks; focused/native/final candidates and results; docs/cleanup/closeout and verified delivery. No open questions at completion; otherwise concrete blocker and next action.
+Completed on `main` from `85b59d2d` (`origin/main`). Task 539 was complete; task 473 source capture remained intact. The fresh run began with the uncommitted task-540 candidate from the prior attempt, no staged changes and no local commits ahead of the remote. The prior failed native checks remain historical evidence, not passes.
+
+- AC1/AC3: `sandbox-native/native-types.mts` owns image-locked Zod 4.5.4 schemas and inferred guest, command launch/control, role and generation mode types. The supervisor dispatches on the parsed internal mode without changing the wire. Removed the command/role intersection and repeated native shape predicates. Protected records, command identity, namespace, receipt, guest UID and role generation checks remain at their existing owners. Native entry tests reject malformed input before runtime state and preserve safe error categories.
+- AC2 and investigation: The original `io.runtime.test.ts` fixture reused one admitted Project after deliberate source or role failures. A controlled comparison image restored all three native helper files to committed `HEAD` while retaining the current Worker/test code; its source and stale-role cases reproduced the same `ownership_revoked` failures. The native schema therefore did not cause those failures. The fixture now uses a fresh admitted Project for independent corruption/denial cases, retains live-process and record assertions, explicitly verifies that an unacknowledged failed spawn fences another launch, and keeps post-acknowledgement exit recovery under one owner. After physical reset it renews the settled fixture admission before launching into a new generation. Production admission/retry classification was not relaxed. Semantic phase tracing showed multiple real protocol failure cases complete before the original 60-second aggregate fixture timeout; the complete journey passed with a 120-second test budget. Removed all phase probes afterward.
+- AC4: The development image installs the exact image-owned Zod lock beside direct Node `.mts` helpers, isolated from Project source. Platform strict runtime-tooling typecheck, architecture/docs checks and the fixed `native-inputs` runner command cover the image contract. Current documentation describes this ownership without claiming rollout. The schema errors are projected to fixed categories without leaking Zod issues or input; the existing stdin byte bound still precedes parsing. [Official Zod schema/type inference](https://zod.dev/basics) and the installed 4.5.4 integer/tuple implementation informed the migration; no new dependency family or provider call was added.
+- Design review: Supervisor owns argv/stdin framing and safe error projection, Zod schemas own input shape, and native command/role owners retain protected records and process authority. Control modes no longer claim fabricated guest fields. The real-image suite retains nonzero, cancellation, output, guest denial, role auth and confinement cases; 489/504 remain the separate hosted acceptance owners. No source-capture or semantic transport implementation changed.
+- Verification on final code and image `sha256:04a85e703041e5b4f3f888a063f9388425f58028a56a75473e9904d2152687d8`: focused repaired native cases 8/8; required full `io.runtime.test.ts` 32/32 in 260.47 seconds, 80 owned container creations and zero residue; Platform typecheck passed; `corepack pnpm check --summarize` passed 40/40 tasks with five qualified cache hits (`.turbo/runs/3KppCJJmVP5w0kfqg24u6lu8EW2.json`). The prior 21/29 and 1/6 selected failures were investigated and superseded by these final checks. No cloud test, deployment, migration, infrastructure apply or hosted fixture ran.
+- Closeout: Only task evidence and queue/generated view changed after successful code gates; their validation inputs stayed unchanged. Temporary comparison config/image and semantic probes were removed. Metadata checks and remote publication are reported in the delivery result. Open questions: none.

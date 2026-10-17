@@ -1,0 +1,8 @@
+{
+  "name": "vibeeasy-native-inputs-image",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "zod": "4.5.4"
+  }
+}

@@ -29,6 +29,10 @@ class RunnerTests(unittest.TestCase):
     def test_default_complete_plan_uses_qualified_graph(self):
         self.assertEqual(runner_validation.CHECKS["complete"],
                          ["corepack", "pnpm", "check", "--summarize"])
+        self.assertEqual(runner_validation.CHECKS["native-inputs"],
+                         ["corepack", "pnpm", "--filter", "@vibeeasy/platform", "exec", "vitest", "run",
+                          "--config", "vitest.sandbox-native.config.ts", "tests/runtime/native/io.runtime.test.ts"])
+        self.assertEqual(runner_validation.cases_for("native-inputs", "Tests  14 passed (14)"), 14)
         self.assertEqual(runner_validation.CHECKS["semantic-native"],
                          ["corepack", "pnpm", "--filter", "@vibeeasy/platform", "exec", "vitest", "run",
                           "--config", "vitest.sandbox-native.config.ts", "tests/runtime/native/io.runtime.test.ts",

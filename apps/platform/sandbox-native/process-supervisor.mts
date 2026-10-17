@@ -14,6 +14,7 @@ import {
 } from "./command-owner.mts";
 import type {
   NativeInput,
+  RoleInput,
   StreamKind,
   SupervisorIdentity,
 } from "./native-types.mts";
@@ -28,11 +29,11 @@ import {
 } from "./native-types.mts";
 import { supervisorAlive as observeSupervisor } from "./process-identity.mts";
 
-const [mode, encoded] = process.argv.slice(2);
+const [entryMode, encoded] = process.argv.slice(2);
 async function parseInput(): Promise<NativeInput> {
   try {
     let raw: unknown =
-      mode === "foreground" || mode === "command-init"
+      entryMode === "foreground" || entryMode === "command-init"
         ? null
         : JSON.parse(encoded ?? "");
     if (raw === null) {
@@ -45,7 +46,7 @@ async function parseInput(): Promise<NativeInput> {
       }
       raw = JSON.parse(Buffer.concat(chunks, length).toString("utf8"));
     }
-    return nativeInput(mode, raw);
+    return nativeInput(entryMode, raw);
   } catch (error) {
     // JSON parse messages can include untrusted input, including credentials.
     const safeCategory =
@@ -60,15 +61,25 @@ async function parseInput(): Promise<NativeInput> {
   }
 }
 const input = await parseInput();
+const mode = input.mode;
+const roleInput = "role" in input ? input : undefined;
+function currentRole() {
+  if (!roleInput) throw Error("invalid_role");
+  return roleInput;
+}
 // Only the managed child receives auth env. Finite launch helpers carry exactly
 // one derived key through private pipes, never argv, env or durable records.
 let authSecret: string | undefined;
-if (mode === "foreground" || mode === "command-init")
-  authSecret = input.env?.BETTER_AUTH_SECRET;
+if (input.mode === "foreground" || input.mode === "command-init")
+  authSecret = input.env.BETTER_AUTH_SECRET;
 async function readAuthSecret() {
   if (!input.authSecretFromStdin) return;
   if (
-    !["start", "locked-start", "role-run"].includes(mode ?? "") ||
+    !(
+      input.mode === "start" ||
+      input.mode === "locked-start" ||
+      input.mode === "role-run"
+    ) ||
     input.role !== "dev"
   )
     throw Error("invalid_auth_transfer");
@@ -153,14 +164,15 @@ function signal(group: number, name: NodeJS.Signals) {
   }
 }
 const rolePath = () => {
+  if (!roleInput) throw Error("invalid_role");
   if (
-    !["dev", "semantic"].includes(input.role) ||
-    !/^[0-9a-f-]{36}$/.test(input.generation)
+    !["dev", "semantic"].includes(currentRole().role) ||
+    !/^[0-9a-f-]{36}$/.test(currentRole().generation)
   )
     throw Error("invalid_role");
-  if (readRecord(`${ROOT}/generation`) !== input.generation)
+  if (readRecord(`${ROOT}/generation`) !== currentRole().generation)
     throw Error("role_generation_changed");
-  return `${ROOT}/${input.generation}/${input.role}`;
+  return `${ROOT}/${currentRole().generation}/${currentRole().role}`;
 };
 function readRecord(path: string) {
   const fd = fs.openSync(
@@ -187,8 +199,8 @@ function supervisorAlive(record: SupervisorIdentity) {
 }
 function identity(record: SupervisorIdentity) {
   if (
-    record.generation !== input.generation ||
-    record.role !== input.role ||
+    record.generation !== currentRole().generation ||
+    record.role !== currentRole().role ||
     !/^[0-9a-f-]{36}$/.test(record.token) ||
     !Number.isSafeInteger(record.supervisorPid) ||
     record.supervisorPid <= 0 ||
@@ -263,8 +275,8 @@ function inspect(dir: string): RoleObservation {
     throw Error("role_launch_unknown");
   }
   if (
-    observed.generation !== input.generation ||
-    observed.role !== input.role ||
+    observed.generation !== currentRole().generation ||
+    observed.role !== currentRole().role ||
     !Number.isSafeInteger(observed.pid) ||
     observed.pid <= 0 ||
     (observed.birth !== null && !/^\d+$/.test(observed.birth)) ||
@@ -283,7 +295,10 @@ function emit(value: unknown) {
   process.stdout.write(JSON.stringify(value));
 }
 async function supervise(
-  config: Omit<NativeInput, "deadlineMs"> & { deadlineMs: number | null },
+  config: Omit<RoleInput, "deadlineMs"> & {
+    preparationDeadlineMs: number;
+    deadlineMs: number | null;
+  },
   dir: string,
 ) {
   if (config.preparationDeadlineMs === undefined)
@@ -515,7 +530,8 @@ async function supervise(
 }
 try {
   if (input.authSecretFromStdin) await readAuthSecret();
-  if (mode === "start" || mode === "stop") {
+  if (input.mode === "start" || input.mode === "stop") {
+    if (!roleInput) throw Error("invalid_role");
     const dir = rolePath();
     fs.mkdirSync(`${ROOT}/${input.generation}`, { recursive: true });
     const remaining = input.deadlineMs - Date.now();
@@ -542,7 +558,7 @@ try {
       lock.once("error", reject);
       lock.once("exit", (code) => resolve(code ?? 70));
     });
-  } else if (mode === "generation") {
+  } else if (input.mode === "generation") {
     fs.mkdirSync(ROOT, { recursive: true });
     const path = `${ROOT}/generation`;
     const temp = `${ROOT}/${input.token}`;
@@ -557,12 +573,12 @@ try {
     const generation = readRecord(path);
     if (!/^[0-9a-f-]{36}$/.test(generation)) throw Error("invalid_generation");
     emit({ generation });
-  } else if (mode === "foreground") emit(await foreground(input));
-  else if (mode === "command-inspect") emit(await inspectCommand(input));
-  else if (mode === "command-wait") emit(await waitCommand(input));
-  else if (mode === "command-cancel") emit(await cancelCommand(input));
-  else if (mode === "command-init") await commandInit(input);
-  else if (mode === "role-run")
+  } else if (input.mode === "foreground") emit(await foreground(input));
+  else if (input.mode === "command-inspect") emit(await inspectCommand(input));
+  else if (input.mode === "command-wait") emit(await waitCommand(input));
+  else if (input.mode === "command-cancel") emit(await cancelCommand(input));
+  else if (input.mode === "command-init") await commandInit(input);
+  else if (input.mode === "role-run")
     await supervise(
       {
         ...input,
@@ -572,8 +588,9 @@ try {
       rolePath(),
     );
   else {
+    if (!roleInput) throw Error("invalid_role");
     const dir = rolePath();
-    if (mode === "locked-start") {
+    if (input.mode === "locked-start") {
       if (Date.now() >= input.deadlineMs)
         throw Error("role_deadline_exhausted");
       fs.mkdirSync(`${ROOT}/${input.generation}`, { recursive: true });
@@ -637,7 +654,7 @@ try {
         child.once("exit", () => fail(Error("role_launch_unknown")));
       });
     } else if (!fs.existsSync(dir)) emit(null);
-    else if (mode === "inspect") {
+    else if (input.mode === "inspect") {
       let record = inspect(dir);
       while (record.state === "launching" && Date.now() < input.deadlineMs) {
         await pause(10);
@@ -645,7 +662,7 @@ try {
       }
       if (record.state === "launching") throw Error("role_launch_unknown");
       emit(record.state === "failed" ? null : record);
-    } else if (mode === "locked-stop") {
+    } else if (input.mode === "locked-stop") {
       if (Date.now() >= input.deadlineMs)
         throw Error("role_deadline_exhausted");
       const record = inspect(dir);
@@ -669,7 +686,7 @@ try {
         throw Error("role_stop_unknown");
       fs.rmSync(dir, { recursive: true });
       emit(true);
-    } else if (mode === "logs") {
+    } else if (input.mode === "logs") {
       // Output is retained independently of /proc identity. Never signal or
       // relaunch a process while reading its bounded tail.
       let record = null;

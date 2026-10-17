@@ -21,6 +21,7 @@ import {
   leasedNativeSandbox,
   nativeLeaseToken,
   rawNativeSandbox,
+  renewNativeFixtureAdmission,
 } from "./lease-fixture.js";
 import { nativePhase, traceSourceExec } from "./phase-fixture.js";
 import { fixtureCommand } from "./privileged-fixture.js";
@@ -89,6 +90,59 @@ async function command(...args: Parameters<typeof observeCommand>) {
 }
 
 describe("native bounded Linux I/O", () => {
+  it("rejects malformed mode inputs in the real image before creating runtime state", () =>
+    owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
+      await runInDurableObject(
+        rawNativeSandbox(stub),
+        async (_instance, state) => {
+          if (!state.container) throw Error("Container missing");
+          const cases = [
+            ["foreground", {}],
+            ["command-init", {}],
+            ["command-inspect", {}],
+            ["command-wait", {}],
+            ["command-cancel", {}],
+            ["start", { role: "dev" }],
+            ["locked-start", { role: "dev" }],
+            ["role-run", { role: "dev" }],
+            ["stop", { role: "dev" }],
+            ["locked-stop", { role: "dev" }],
+            ["inspect", { role: "dev" }],
+            ["logs", { role: "dev" }],
+            ["generation", {}],
+            ["unknown", { role: "dev" }],
+          ] as const;
+          for (const [mode, value] of cases) {
+            const process = await state.container.exec(
+              [
+                "node",
+                "/opt/vibeeasy-runtime/process-supervisor.mts",
+                mode,
+                JSON.stringify(value),
+              ],
+              { cwd: "/workspace", env: executionEnvironment() },
+            );
+            const output = await process.output();
+            expect(output.exitCode, mode).toBe(70);
+            expect(new TextDecoder().decode(output.stderr), mode).toMatch(
+              /native_input_invalid|invalid_role|invalid_mode/,
+            );
+          }
+          const check = await state.container.exec(
+            [
+              "node",
+              "-e",
+              "const fs=require('node:fs');process.stdout.write(String(fs.existsSync('/workspace/.vibeeasy-runtime/absent-token')))",
+            ],
+            { cwd: "/workspace", env: executionEnvironment() },
+          );
+          expect(new TextDecoder().decode((await check.output()).stdout)).toBe(
+            "false",
+          );
+        },
+      );
+    }));
   it("retains a nonzero terminal receipt and partial source after a lost reply, then rejects corruption", () =>
     owned(async (stub, id) => {
       await stub.mkdir("/workspace/project");
@@ -430,8 +484,8 @@ describe("native bounded Linux I/O", () => {
         execution_outcome: "completed",
       });
     }));
-  it("reads bytes, rejects symlinks/traversal, and atomically replaces source with parent creation", () =>
-    owned(async (stub, id) => {
+  it("reads bytes and atomically replaces source with parent creation", () =>
+    owned(async (stub) => {
       await stub.mkdir("/workspace/project");
       await tracedSource(stub, "first atomic write", () =>
         stub.writeSource(
@@ -474,43 +528,42 @@ describe("native bounded Linux I/O", () => {
           stub.readSource("/workspace/project/absent", 20, Date.now() + 10000),
         ),
       ).toBeNull();
-      await runInDurableObject(rawNativeSandbox(stub), async (instance) => {
-        await expect(
-          instance.perform(nativeLeaseToken(id), "readSource", [
-            "/workspace/project/nested/source.txt",
-            1,
-            Date.now() + 10000,
-          ]),
-        ).rejects.toThrow();
-      });
-      await command(stub, [
-        "sh",
-        "-c",
-        "ln -s /etc /workspace/project/escape;ln -s /etc/passwd /workspace/project/link",
-      ]);
-      await runInDurableObject(rawNativeSandbox(stub), async (instance) => {
-        for (const path of [
-          "/workspace/project/escape/passwd",
-          "/workspace/project/link",
-          "/workspace/project/../outside",
-          "/workspace/project/.git/config",
-        ])
+    }));
+  it("rejects bounded, symlink and traversal source access under separate admissions", async () => {
+    // A failed native call may leave admission unknown; each denial has its
+    // own Project so later assertions never bypass that fence.
+    for (const [operation, path, maxBytes] of [
+      ["readSource", "/workspace/project/nested/source.txt", 1],
+      ["readSource", "/workspace/project/escape/passwd", 100],
+      ["readSource", "/workspace/project/link", 100],
+      ["readSource", "/workspace/project/../outside", 100],
+      ["readSource", "/workspace/project/.git/config", 100],
+      ["writeSource", "/workspace/project/escape/passwd", 0],
+    ] as const) {
+      await owned(async (stub, id) => {
+        await stub.mkdir("/workspace/project");
+        await stub.writeSource(
+          "/workspace/project/nested/source.txt",
+          encoder.encode("new"),
+          Date.now() + 10000,
+        );
+        await command(stub, [
+          "sh",
+          "-c",
+          "ln -s /etc /workspace/project/escape;ln -s /etc/passwd /workspace/project/link",
+        ]);
+        await runInDurableObject(rawNativeSandbox(stub), async (instance) => {
           await expect(
-            instance.perform(nativeLeaseToken(id), "readSource", [
+            instance.perform(nativeLeaseToken(id), operation, [
               path,
-              100,
+              operation === "readSource" ? maxBytes : encoder.encode("bad"),
               Date.now() + 10000,
             ]),
           ).rejects.toThrow();
-        await expect(
-          instance.perform(nativeLeaseToken(id), "writeSource", [
-            "/workspace/project/escape/passwd",
-            encoder.encode("bad"),
-            Date.now() + 10000,
-          ]),
-        ).rejects.toThrow();
+        });
       });
-    }));
+    }
+  });
   it("preserves old content after streamed write interruption and distinguishes real errno", () =>
     owned(async (stub) => {
       await stub.mkdir("/workspace/project");
@@ -700,7 +753,9 @@ describe("generation-owned native roles", () => {
         await stub.mkdir("/workspace/project");
         await assertSemanticRestart(stub, id, true);
       }),
-    60000,
+    // Real role restarts and the independent protocol failures exceed the
+    // ordinary 60-second fixture budget on the native image.
+    120000,
   );
   it("restarts an exited dev role once and retains unsaved source and local DB bytes", () =>
     owned(async (stub) => {
@@ -734,9 +789,6 @@ describe("generation-owned native roles", () => {
       expect(next.id).not.toBe(first.id);
       expect(next.id).toBe(concurrent.id);
       expect(next.generation).toBe(first.generation);
-      await expect(
-        stub.stopRole("dev", Date.now() + 10000, first.id),
-      ).rejects.toThrow();
       expect((await stub.inspectRole("dev"))?.id).toBe(next.id);
       expect(
         (
@@ -769,15 +821,29 @@ describe("generation-owned native roles", () => {
           ])
         ).stdout,
       ).toBe("unsavedretained");
+      await expect(
+        stub.stopRole("dev", Date.now() + 10000, first.id),
+      ).rejects.toThrow();
+      expect(
+        (await fixtureCommand(stub, ["kill", "-0", String(next.pid)]))
+          .exit_code,
+      ).toBe(0);
     }));
 
-  it("recovers a proven spawn failure but preserves corrupt and missing ownership records", () =>
+  it("fences an unacknowledged spawn failure", () =>
     owned(async (stub) => {
       await stub.mkdir("/workspace/project");
       await expect(
         stub.startRole("dev", input(["missing-role-executable"])),
       ).rejects.toThrow();
-      // A post-acknowledgement application failure also converges on the next launch.
+      await expect(
+        stub.startRole("dev", input(["sleep", "100"])),
+      ).rejects.toThrow("Native fixture ownership revoked");
+    }));
+
+  it("recovers a post-acknowledgement role exit", () =>
+    owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
       const exited = await stub.startRole(
         "dev",
         input(["node", "-e", "process.exit(7)"]),
@@ -788,93 +854,64 @@ describe("generation-owned native roles", () => {
       const next = await stub.startRole("dev", input(["sleep", "100"]));
       expect(next.state).toBe("running");
       expect(next.id).not.toBe(exited.id);
-      const dir = `/workspace/.vibeeasy-runtime/${next.generation}/dev`;
-      // A reused child identity and a missing record are not retirement proof.
-      expect(
-        (
-          await fixtureCommand(stub, [
-            "node",
-            "-e",
-            `const fs=require('fs');const p=${JSON.stringify(dir)}+'/record.json';const r=JSON.parse(fs.readFileSync(p));r.birth='0';fs.writeFileSync(p,JSON.stringify(r));`,
-          ])
-        ).exit_code,
-      ).toBe(0);
-      await expect(
-        stub.startRole("dev", input(["sleep", "100"])),
-      ).rejects.toThrow();
-      expect(
-        (await fixtureCommand(stub, ["kill", "-0", String(next.pid)]))
-          .exit_code,
-      ).toBe(0);
-      expect(
-        (
-          await fixtureCommand(stub, [
-            "node",
-            "-e",
-            `require('fs').writeFileSync(${JSON.stringify(dir)}+'/record.json','{');`,
-          ])
-        ).exit_code,
-      ).toBe(0);
-      await expect(
-        stub.startRole("dev", input(["sleep", "100"])),
-      ).rejects.toThrow();
-      expect(
-        (await fixtureCommand(stub, ["kill", "-0", String(next.pid)]))
-          .exit_code,
-      ).toBe(0);
-      expect(
-        (await fixtureCommand(stub, ["rm", `${dir}/record.json`])).exit_code,
-      ).toBe(0);
-      await expect(
-        stub.startRole("dev", input(["sleep", "100"])),
-      ).rejects.toThrow();
-      expect(
-        (await fixtureCommand(stub, ["kill", "-0", String(next.pid)]))
-          .exit_code,
-      ).toBe(0);
     }));
 
-  it("preserves a surviving group and rejects stale physical-generation records", () =>
-    owned(async (stub) => {
-      await stub.mkdir("/workspace/project");
-      const role = await stub.startRole("dev", input(["sleep", "100"]));
-      const path = `/workspace/.vibeeasy-runtime/${role.generation}/dev/record.json`;
-      const mutate = (body: string) =>
-        fixtureCommand(stub, [
-          "node",
-          "-e",
-          `const fs=require('fs');const p=${JSON.stringify(path)};const r=JSON.parse(fs.readFileSync(p));${body}`,
-        ]);
-      expect(
-        (
-          await mutate(
-            "r.generation=crypto.randomUUID();fs.writeFileSync(p,JSON.stringify(r));",
-          )
-        ).exit_code,
-      ).toBe(0);
-      await expect(
-        stub.startRole("dev", input(["sleep", "100"])),
-      ).rejects.toThrow();
-      expect(
-        (await fixtureCommand(stub, ["kill", "-0", String(role.pid)]))
-          .exit_code,
-      ).toBe(0);
-      expect(
-        (
-          await mutate(
-            `r.generation=${JSON.stringify(role.generation)};fs.writeFileSync(p,JSON.stringify(r));process.kill(r.supervisorPid,'SIGKILL');`,
-          )
-        ).exit_code,
-      ).toBe(0);
-      await expect(
-        stub.startRole("dev", input(["sleep", "100"])),
-      ).rejects.toThrow();
-      expect(
-        (await fixtureCommand(stub, ["kill", "-0", String(role.pid)]))
-          .exit_code,
-      ).toBe(0);
-      expect((await command(stub, ["test", "-f", path])).exit_code).toBe(0);
-    }));
+  it("preserves corrupt and missing role ownership records", async () => {
+    for (const corruption of ["birth", "invalid-json", "missing"] as const)
+      await owned(async (stub) => {
+        await stub.mkdir("/workspace/project");
+        const role = await stub.startRole("dev", input(["sleep", "100"]));
+        const path = `/workspace/.vibeeasy-runtime/${role.generation}/dev/record.json`;
+        const script =
+          corruption === "birth"
+            ? `const fs=require('fs');const p=${JSON.stringify(path)};const r=JSON.parse(fs.readFileSync(p));r.birth='0';fs.writeFileSync(p,JSON.stringify(r));`
+            : corruption === "invalid-json"
+              ? `require('fs').writeFileSync(${JSON.stringify(path)},'{');`
+              : `require('fs').unlinkSync(${JSON.stringify(path)});`;
+        expect(
+          (await fixtureCommand(stub, ["node", "-e", script])).exit_code,
+        ).toBe(0);
+        await expect(
+          stub.startRole("dev", input(["sleep", "100"])),
+        ).rejects.toThrow();
+        expect(
+          (await fixtureCommand(stub, ["kill", "-0", String(role.pid)]))
+            .exit_code,
+        ).toBe(0);
+      });
+  });
+
+  it("preserves a surviving group and rejects stale physical-generation records", async () => {
+    for (const scenario of ["stale-generation", "surviving-group"] as const)
+      await owned(async (stub) => {
+        await stub.mkdir("/workspace/project");
+        const role = await stub.startRole("dev", input(["sleep", "100"]));
+        const path = `/workspace/.vibeeasy-runtime/${role.generation}/dev/record.json`;
+        const body =
+          scenario === "stale-generation"
+            ? "r.generation=crypto.randomUUID();fs.writeFileSync(p,JSON.stringify(r));"
+            : "process.kill(r.supervisorPid,'SIGKILL');";
+        expect(
+          (
+            await fixtureCommand(stub, [
+              "node",
+              "-e",
+              `const fs=require('fs');const p=${JSON.stringify(path)};const r=JSON.parse(fs.readFileSync(p));${body}`,
+            ])
+          ).exit_code,
+        ).toBe(0);
+        await expect(
+          stub.startRole("dev", input(["sleep", "100"])),
+        ).rejects.toThrow();
+        expect(
+          (await fixtureCommand(stub, ["kill", "-0", String(role.pid)]))
+            .exit_code,
+        ).toBe(0);
+        expect(
+          (await fixtureCommand(stub, ["test", "-f", path])).exit_code,
+        ).toBe(0);
+      });
+  });
 
   it("claims startup once, recovers after DO eviction, bounds logs and settles the group", () =>
     owned(async (stub, id) => {
@@ -896,7 +933,7 @@ describe("generation-owned native roles", () => {
       expect(first.pid).toBe(second.pid);
       await stub.holdWork(nativeLeaseToken(id), Date.now() + 20000);
       await evictDurableObject(rawNativeSandbox(stub));
-      const fresh = currentNativeSandbox(id);
+      let fresh = currentNativeSandbox(id);
       expect((await fresh.inspectRole("dev"))?.id).toBe(first.id);
       await expect
         .poll(async () => (await fresh.roleLogs("dev", 21)).truncated)
@@ -916,6 +953,8 @@ describe("generation-owned native roles", () => {
         correlationId: crypto.randomUUID(),
       });
       expect(await fresh.inspectRole("dev")).toBeNull();
+      await renewNativeFixtureAdmission(id);
+      fresh = currentNativeSandbox(id);
       await fresh.mkdir("/workspace/project");
       const newPhysical = await fresh.startRole("dev", input(["sleep", "100"]));
       expect(newPhysical.generation).not.toBe(first.generation);

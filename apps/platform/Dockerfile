@@ -59,6 +59,8 @@ RUN groupadd --gid 10001 vibeeasy \
     && chown -R 10001:10001 /home/vibeeasy /workspace/.vibeeasy \
     && find /pnpm/store -type d -exec chown 10001:10001 {} +
 
+COPY apps/platform/image-tooling/native-inputs/package*.json /opt/vibeeasy-runtime/
+RUN npm ci --prefix /opt/vibeeasy-runtime --ignore-scripts --no-audit --no-fund
 COPY apps/platform/sandbox-native/ /opt/vibeeasy-runtime/
 COPY apps/platform/src/development-source/policy.ts /opt/src/development-source/policy.ts
 RUN chmod -R a+rX,go-w /opt/vibeeasy-runtime

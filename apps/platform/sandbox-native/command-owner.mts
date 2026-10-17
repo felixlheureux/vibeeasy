@@ -4,7 +4,12 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { GUEST_GID, GUEST_UID } from "./guest-identity.mts";
-import type { CommandInput, GuestInput, StreamKind } from "./native-types.mts";
+import type {
+  CommandControlInput,
+  CommandInput,
+  GuestInput,
+  StreamKind,
+} from "./native-types.mts";
 import {
   errorCode,
   errorMessage,
@@ -254,7 +259,7 @@ function decide(dir: string, decision: string) {
   }
   return readFile(path.join(dir, "decision"), 32).toString();
 }
-function ownerDir(config: CommandInput) {
+function ownerDir(config: CommandControlInput) {
   if (
     !validId(config.token) ||
     !validId(config.generation) ||
@@ -366,7 +371,7 @@ export function prepareGuest(deadlineMs: number) {
       );
   }
 }
-function inspect(dir: string, identity: CommandInput): Observation {
+function inspect(dir: string, identity: CommandControlInput): Observation {
   const intent = read(dir, "intent");
   if (
     intent?.token !== identity.token ||
@@ -422,7 +427,11 @@ function inspect(dir: string, identity: CommandInput): Observation {
     ...terminal,
   };
 }
-function result(dir: string, config: CommandInput, observed: Observation) {
+function result(
+  dir: string,
+  config: CommandControlInput,
+  observed: Observation,
+) {
   const terminal = observed.terminal;
   if (!terminal)
     return {
@@ -465,7 +474,11 @@ function result(dir: string, config: CommandInput, observed: Observation) {
         : "unknown",
   };
 }
-function inspection(dir: string, config: CommandInput, observed: Observation) {
+function inspection(
+  dir: string,
+  config: CommandControlInput,
+  observed: Observation,
+) {
   const slice = (name: string, cursor: number): Slice => {
     try {
       return outputSlice(dir, name, cursor, config.maxOutputBytes);
@@ -523,12 +536,12 @@ function inspection(dir: string, config: CommandInput, observed: Observation) {
     stderrCursor: stderr.cursor,
   };
 }
-export async function inspectCommand(config: CommandInput) {
+export async function inspectCommand(config: CommandControlInput) {
   const dir = ownerDir(config);
   const observed = inspect(dir, config);
   return inspection(dir, config, observed);
 }
-export async function waitCommand(config: CommandInput) {
+export async function waitCommand(config: CommandControlInput) {
   const dir = ownerDir(config);
   const waitUntilMs = config.waitUntilMs ?? config.deadlineMs;
   for (;;) {
@@ -542,7 +555,7 @@ export async function waitCommand(config: CommandInput) {
     await pause();
   }
 }
-export async function cancelCommand(config: CommandInput) {
+export async function cancelCommand(config: CommandControlInput) {
   const dir = ownerDir(config);
   const waitUntilMs = config.waitUntilMs ?? config.deadlineMs;
   let observed = inspect(dir, config);
