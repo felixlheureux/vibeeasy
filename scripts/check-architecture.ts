@@ -48,9 +48,104 @@ function extractImportSources(content: string): string[] {
   return sources;
 }
 
+const sourceExtension = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+const declarationExtension = /\.d\.(?:ts|mts|cts)$/;
+const protectedImageRoots = [
+  "apps/platform/build-tooling",
+  "apps/platform/image-tooling",
+  "apps/platform/migration-tooling",
+  "apps/platform/sandbox-native",
+  "apps/platform/semantic",
+] as const;
+
 function isSourceFile(path: string) {
   return (
-    (path.endsWith(".ts") || path.endsWith(".js")) && !path.includes(".test.")
+    sourceExtension.test(path) &&
+    !declarationExtension.test(path) &&
+    !/\.test\./.test(path)
+  );
+}
+
+// Every retained JavaScript implementation has a named migration owner. Entries
+// are exact paths: adding a neighbor or removing one without updating the policy
+// is a check failure. Raw test workers remain test fixtures, not image tooling.
+const legacyJavaScript = {
+  "apps/platform/build-tooling/astro-profile.mjs": "534 build tooling",
+  "apps/platform/build-tooling/runner.mjs": "534 build tooling",
+  "apps/platform/image-tooling/prefetch-app.mjs": "534 image prefetch",
+  "apps/platform/migration-tooling/runner.mjs": "533 migration tooling",
+  "apps/platform/sandbox-native/command-owner.mjs":
+    "532 native process tooling",
+  "apps/platform/sandbox-native/file-pin.mjs": "532 native process tooling",
+  "apps/platform/sandbox-native/guest-identity.mjs":
+    "532 native process tooling",
+  "apps/platform/sandbox-native/guest-launcher.mjs":
+    "532 native process tooling",
+  "apps/platform/sandbox-native/process-identity.mjs":
+    "532 native process tooling",
+  "apps/platform/sandbox-native/process-supervisor.mjs":
+    "532 native process tooling",
+  "apps/platform/semantic/diagnostics.mjs": "535 semantic tooling",
+  "apps/platform/semantic/failure.mjs": "535 semantic tooling",
+  "apps/platform/semantic/locations.mjs": "535 semantic tooling",
+  "apps/platform/semantic/outline-server.mjs": "535 semantic tooling",
+  "apps/platform/semantic/outline.mjs": "535 semantic tooling",
+  "apps/platform/semantic/synchronization.mjs": "535 semantic tooling",
+  "apps/platform/tests/runtime/workflow-proof-worker.js":
+    "raw Worker test fixture",
+  "apps/platform/tests/support/namespace-ownership.mjs":
+    "native test proof fixture",
+  "apps/auth/tests/runtime/oauth-consumer-worker.mjs":
+    "raw OAuth Worker test fixture",
+  "apps/auth/tests/runtime/oauth-origin-worker.mjs":
+    "raw OAuth Worker test fixture",
+} as const;
+
+function checkedSourceErrors(
+  rootDir: string,
+  exceptions: Readonly<Record<string, string>>,
+  checkStale: boolean,
+): string[] {
+  const errors: string[] = [];
+  const roots = [
+    "scripts",
+    "config",
+    "apps/auth",
+    "apps/dispatch",
+    "apps/platform",
+    "apps/control-panel",
+    "packages",
+  ];
+  for (const root of roots) {
+    for (const file of findFiles(join(rootDir, root), (path) =>
+      sourceExtension.test(path),
+    )) {
+      const path = relative(rootDir, file);
+      if (declarationExtension.test(path) || /\.(?:ts|tsx|mts|cts)$/.test(path))
+        continue;
+      if (!Object.hasOwn(exceptions, path))
+        errors.push(
+          `Unchecked maintained source ${path}: use checked TypeScript in an invoked strict noEmit program`,
+        );
+    }
+  }
+  if (checkStale)
+    for (const path of Object.keys(exceptions)) {
+      if (!existsSync(join(rootDir, path)))
+        errors.push(`Stale checked-source exception ${path}`);
+    }
+  return errors;
+}
+
+export function checkCheckedSourcePolicy(options: {
+  rootDir: string;
+  exceptions: Readonly<Record<string, string>>;
+  checkStale?: boolean;
+}) {
+  return checkedSourceErrors(
+    options.rootDir,
+    options.exceptions,
+    options.checkStale ?? true,
   );
 }
 
@@ -60,7 +155,13 @@ function staticImports(path: string, content: string): string[] {
     content,
     ts.ScriptTarget.Latest,
     true,
-    path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    /\.(?:tsx|jsx)$/.test(path)
+      ? path.endsWith(".tsx")
+        ? ts.ScriptKind.TSX
+        : ts.ScriptKind.JSX
+      : /\.(?:js|mjs|cjs)$/.test(path)
+        ? ts.ScriptKind.JS
+        : ts.ScriptKind.TS,
   );
   const imports: string[] = [];
   function visit(node: ts.Node) {
@@ -86,6 +187,81 @@ function staticImports(path: string, content: string): string[] {
   }
   visit(source);
   return imports;
+}
+
+function invokedCompilerConfigs(rootDir: string): string[] {
+  const rootPackage = join(rootDir, "package.json");
+  const platformPackage = join(rootDir, "apps/platform/package.json");
+  const graphPath = join(rootDir, "turbo.json");
+  if (![rootPackage, platformPackage, graphPath].every(existsSync)) return [];
+  const rootScripts =
+    JSON.parse(readFileSync(rootPackage, "utf8")).scripts ?? {};
+  const platformScripts =
+    JSON.parse(readFileSync(platformPackage, "utf8")).scripts ?? {};
+  const graph = JSON.parse(readFileSync(graphPath, "utf8")).tasks ?? {};
+  if (
+    !String(rootScripts.check).includes("check:repo") ||
+    !graph["//#check:repo"]?.dependsOn?.includes("//#typecheck:tooling") ||
+    !graph["//#typecheck:tooling"]?.dependsOn?.includes(
+      "@vibeeasy/platform#typecheck",
+    )
+  )
+    return [];
+  const configs: string[] = [];
+  for (const [base, command] of [
+    [rootDir, rootScripts["typecheck:tooling"]],
+    [join(rootDir, "apps/platform"), platformScripts.typecheck],
+  ] as const) {
+    for (const match of String(command ?? "").matchAll(
+      /(?:^|\s)(?:tsc|corepack\s+pnpm\s+exec\s+tsc)\s+-p\s+([^\s;&]+)/g,
+    ))
+      if (match[1]) configs.push(resolve(base, match[1]));
+    if (
+      base !== rootDir &&
+      /(?:^|\s)tsc\s+--noEmit(?:\s|$)/.test(String(command))
+    )
+      configs.push(join(base, "tsconfig.json"));
+  }
+  return configs;
+}
+
+function checkedImageTypeScriptErrors(rootDir: string): string[] {
+  const protectedFiles = protectedImageRoots.flatMap((root) =>
+    findFiles(
+      join(rootDir, root),
+      (path) =>
+        /\.(?:ts|tsx|mts|cts)$/.test(path) && !declarationExtension.test(path),
+    ),
+  );
+  if (protectedFiles.length === 0) return [];
+  const configs = invokedCompilerConfigs(rootDir);
+  const covered = new Set<string>();
+  for (const config of configs) {
+    const file = ts.readConfigFile(config, ts.sys.readFile);
+    if (file.error) continue;
+    const parsed = ts.parseJsonConfigFileContent(
+      file.config,
+      ts.sys,
+      dirname(config),
+      undefined,
+      config,
+    );
+    if (
+      parsed.errors.length ||
+      !parsed.options.strict ||
+      !parsed.options.noEmit
+    )
+      continue;
+    const program = ts.createProgram(parsed.fileNames, parsed.options);
+    for (const source of program.getSourceFiles())
+      covered.add(resolve(source.fileName));
+  }
+  return protectedFiles
+    .filter((path) => !covered.has(resolve(path)))
+    .map(
+      (path) =>
+        `Unchecked image TypeScript ${relative(rootDir, path)}: include implementation in an invoked strict noEmit TypeScript program (declarations do not count)`,
+    );
 }
 
 /** Dispatch may import only the code-owned cache policy from config. */
@@ -146,6 +322,10 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
   const dbSchemaSrc = join(rootDir, "packages/db/src/schema");
   const panelDir = join(rootDir, "apps/control-panel");
   const panelSrc = join(panelDir, "src");
+  errors.push(
+    ...checkedSourceErrors(rootDir, legacyJavaScript, rootDir === defaultRoot),
+  );
+  errors.push(...checkedImageTypeScriptErrors(rootDir));
 
   for (const retired of [
     "apps/preview",
@@ -177,7 +357,7 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
   // Serving-plane imports cannot acquire the control-plane database/runtime path.
   for (const file of findFiles(
     join(rootDir, "apps/dispatch/src"),
-    (path) => /\.tsx?$/.test(path) && !path.includes(".test."),
+    isSourceFile,
   )) {
     const content = readFileSync(file, "utf8");
     details.checkedFilesCount++;
@@ -214,7 +394,8 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
   if (existsSync(panelSrc)) {
     const browserFiles = findFiles(
       panelSrc,
-      (path) => /\.tsx?$/.test(path) && !/\/worker(?:\.test)?\.ts$/.test(path),
+      (path) =>
+        isSourceFile(path) && !/\/worker(?:\.test)?\.[cm]?[jt]sx?$/.test(path),
     );
     details.checkedFilesCount += browserFiles.length;
     for (const file of browserFiles) {
@@ -446,10 +627,7 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
   ]) {
     for (const file of findFiles(
       join(rootDir, dir),
-      (path) =>
-        /\.[cm]?[jt]sx?$/.test(path) &&
-        !path.includes(".test.") &&
-        !path.includes(".gen."),
+      (path) => isSourceFile(path) && !path.includes(".gen."),
     )) {
       const content = readFileSync(file, "utf8");
       const relPath = relative(rootDir, file);
@@ -485,14 +663,25 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
     );
   }
 
-  if (existsSync(platformSrc)) {
-    const platformFiles = findFiles(platformSrc, isSourceFile);
+  if (
+    existsSync(platformSrc) ||
+    protectedImageRoots.some((root) => existsSync(join(rootDir, root)))
+  ) {
+    const platformFiles = [
+      ...findFiles(platformSrc, isSourceFile),
+      ...protectedImageRoots.flatMap((root) =>
+        findFiles(join(rootDir, root), isSourceFile),
+      ),
+    ];
     details.checkedFilesCount += platformFiles.length;
 
     for (const file of platformFiles) {
       const content = readFileSync(file, "utf8");
       const imports = extractImportSources(content);
       const relPath = relative(rootDir, file);
+      const isImageAdapter = protectedImageRoots.some((root) =>
+        relPath.startsWith(`${root}/`),
+      );
 
       if (
         /^apps\/platform\/src\/(projects|ide|sandbox|browser)\//.test(relPath)
@@ -560,6 +749,19 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
       )
         errors.push(`Legacy Project-source repository access in ${relPath}`);
       for (const imp of imports) {
+        if (
+          isImageAdapter &&
+          (imp === "@vibeeasy/db" ||
+            imp.startsWith("@vibeeasy/db/") ||
+            imp === "@vibeeasy/auth" ||
+            imp.startsWith("@vibeeasy/auth/") ||
+            imp === "@cloudflare/sandbox" ||
+            imp.startsWith("@cloudflare/sandbox/") ||
+            /(?:^|\/)apps\/(?:auth|platform\/src)(?:\/|$)/.test(imp))
+        )
+          errors.push(
+            `Image Node adapter ${relPath} must not import Worker/domain implementation: imports "${imp}"`,
+          );
         if (imp.startsWith("@octokit/") || /(?:^|\/)github(?:\/|$)/.test(imp))
           errors.push(`Project-source GitHub import in ${relPath}: "${imp}"`);
         let isAuthImport =
@@ -676,7 +878,7 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
 
   const sharedUiSrc = join(rootDir, "packages/ui/src");
   if (existsSync(sharedUiSrc)) {
-    const files = findFiles(sharedUiSrc, (path) => /\.tsx?$/.test(path));
+    const files = findFiles(sharedUiSrc, isSourceFile);
     details.checkedFilesCount += files.length;
     for (const file of files) {
       for (const imp of staticImports(file, readFileSync(file, "utf8"))) {
@@ -716,6 +918,7 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
   }
 
   details.enforcedRules = [
+    "Maintained JavaScript uses exact legacy exceptions and image TypeScript belongs to an invoked strict noEmit program",
     "No Project-source GitHub/Octokit backend or legacy repository access",
     "No legacy starter publication script or starter:sync command",
     "No retired Better Auth MCP/CIMD stack, PostgreSQL OAuth tables or JWKS config",

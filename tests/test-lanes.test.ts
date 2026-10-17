@@ -315,5 +315,15 @@ describe("test resource lane ownership", () => {
     const { scripts } = JSON.parse(read("package.json"));
     expect(scripts["check:static"]).toContain("corepack pnpm sandbox:check");
     expect(scripts["check:static"]).toContain("corepack pnpm docs:check");
+    expect(scripts["check:static"]).toContain(
+      "corepack pnpm check:architecture",
+    );
+    expect(scripts["typecheck:tooling"]).toContain(
+      "tsc -p tsconfig.tooling.json",
+    );
+    const platformScripts = JSON.parse(
+      read("apps/platform/package.json"),
+    ).scripts;
+    expect(platformScripts.typecheck).toContain("tsc --noEmit");
   });
 });

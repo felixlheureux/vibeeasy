@@ -17,11 +17,6 @@
       "context": "[514](514-backend-simplification-plan.md#checked-tooling-and-design-drift-correction) records the inspected gap and bounded ownership map. Establish extension-independent checks, then migrate each image-owned runtime group to checked TypeScript with direct Node execution, retained failure/ownership proof and deletion of old sources/declaration mirrors. No runtime compiler, generic framework, deployment or moved cloud acceptance. Preserve the accepted local test-performance graph and use focused iteration plus one fresh final gate.",
       "tasks": [
         {
-          "file": "tasks/531-enforce-checked-runtime-tooling.md",
-          "summary": "Enforce checked source and extension-independent runtime boundaries.",
-          "hold": null
-        },
-        {
           "file": "tasks/532-typed-native-process-tooling.md",
           "summary": "Type native command ownership and supervision; preserve real settlement proof.",
           "hold": null

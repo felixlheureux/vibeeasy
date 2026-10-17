@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [531](531-enforce-checked-runtime-tooling.md).**
+**Next: [532](532-typed-native-process-tooling.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -20,7 +20,6 @@ Completed local test-performance track: [323](323-test-performance-without-cover
 
 | Task | Outcome | Human hold |
 | --- | --- | --- |
-| [531](531-enforce-checked-runtime-tooling.md) | Enforce checked source and extension-independent runtime boundaries. | — |
 | [532](532-typed-native-process-tooling.md) | Type native command ownership and supervision; preserve real settlement proof. | — |
 | [533](533-typed-migration-tooling.md) | Type the isolated migration runner; remove its declaration mirror. | — |
 | [534](534-typed-build-and-prefetch-tooling.md) | Type build/preparation helpers and preserve exact outputs and failures. | — |

@@ -192,6 +192,8 @@ OpenTofu for infrastructure validation
 
 The repository pins pnpm through `packageManager`; run commands from the repository root.
 
+`corepack pnpm check:architecture` owns maintained JS/TS source classification, exact legacy JavaScript exceptions, image Node adapter import rules, and resolved strict `noEmit` membership for image-owned TypeScript. The root `tests/architecture.test.ts` uses controlled temporary repositories for positive and negative sensitivity; `tests/test-lanes.test.ts` asserts the root check/typecheck graph connection. The root gate invokes the architecture checker once through `check:static`. See [checked source policy](code-architecture.md#checked-javascript-and-typescript-source) for the migration owners.
+
 ```bash
 corepack pnpm install --frozen-lockfile
 corepack pnpm check

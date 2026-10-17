@@ -9,7 +9,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkArchitecture } from "../scripts/check-architecture.ts";
+import {
+  checkArchitecture,
+  checkCheckedSourcePolicy,
+} from "../scripts/check-architecture.ts";
 
 describe("architecture and boundary enforcement", () => {
   it("passes against a controlled repository fixture", () => {
@@ -66,6 +69,150 @@ describe("architecture and boundary enforcement", () => {
 
     afterEach(() => {
       rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    function fixtureFile(path: string, source: string) {
+      const absolute = join(tempDir, path);
+      mkdirSync(join(absolute, ".."), { recursive: true });
+      writeFileSync(absolute, source);
+    }
+
+    it.each(["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"])(
+      "enforces image adapter imports in .%s",
+      (extension) => {
+        fixtureFile(
+          `apps/platform/sandbox-native/escape.${extension}`,
+          'import { db } from "@vibeeasy/db";',
+        );
+        const errors = checkArchitecture({ rootDir: tempDir }).errors.join(
+          "\n",
+        );
+        expect(errors).toContain(
+          `Image Node adapter apps/platform/sandbox-native/escape.${extension}`,
+        );
+      },
+    );
+
+    it("rejects new JavaScript helpers, accepts exact raw fixtures, and rejects stale exceptions", () => {
+      fixtureFile(
+        "apps/platform/sandbox-native/new.mjs",
+        "export const value = 1;",
+      );
+      fixtureFile(
+        "apps/platform/tests/runtime/raw-worker.js",
+        "export default { fetch() {} };",
+      );
+      const exceptions = {
+        "apps/platform/tests/runtime/raw-worker.js": "raw Worker fixture",
+      };
+      expect(
+        checkCheckedSourcePolicy({ rootDir: tempDir, exceptions }),
+      ).toEqual([
+        expect.stringContaining(
+          "Unchecked maintained source apps/platform/sandbox-native/new.mjs",
+        ),
+      ]);
+      rmSync(join(tempDir, "apps/platform/tests/runtime/raw-worker.js"));
+      expect(
+        checkCheckedSourcePolicy({ rootDir: tempDir, exceptions }).join("\n"),
+      ).toContain(
+        "Stale checked-source exception apps/platform/tests/runtime/raw-worker.js",
+      );
+    });
+
+    it("requires actual strict noEmit compiler membership for image TypeScript", () => {
+      const source = "apps/platform/sandbox-native/process.mts";
+      fixtureFile(source, "export const process = true;");
+      fixtureFile(
+        "apps/platform/sandbox-native/process.d.mts",
+        "export declare const process: boolean;",
+      );
+      fixtureFile(
+        "package.json",
+        JSON.stringify({
+          scripts: {
+            check: "node scripts/repository-tasks.ts check:repo",
+            "typecheck:tooling": "tsc -p tsconfig.runtime.json",
+          },
+        }),
+      );
+      fixtureFile(
+        "apps/platform/package.json",
+        JSON.stringify({ scripts: { typecheck: "tsc --noEmit" } }),
+      );
+      fixtureFile(
+        "turbo.json",
+        JSON.stringify({
+          tasks: {
+            "//#check:repo": { dependsOn: ["//#typecheck:tooling"] },
+            "//#typecheck:tooling": {
+              dependsOn: ["@vibeeasy/platform#typecheck"],
+            },
+          },
+        }),
+      );
+      fixtureFile(
+        "tsconfig.runtime.json",
+        JSON.stringify({
+          compilerOptions: { strict: true, noEmit: true },
+          include: ["apps/platform/sandbox-native/**/*.d.mts"],
+        }),
+      );
+      expect(
+        checkArchitecture({ rootDir: tempDir }).errors.join("\n"),
+      ).toContain(`Unchecked image TypeScript ${source}`);
+      fixtureFile(
+        "tsconfig.runtime.json",
+        JSON.stringify({
+          compilerOptions: { strict: true, noEmit: true },
+          include: ["apps/platform/sandbox-native/**/*.mts"],
+        }),
+      );
+      fixtureFile(
+        source,
+        'import { readFileSync } from "node:fs"; export const process = readFileSync;',
+      );
+      expect(
+        checkArchitecture({ rootDir: tempDir }).errors.join("\n"),
+      ).not.toContain(`Unchecked image TypeScript ${source}`);
+      expect(
+        checkArchitecture({ rootDir: tempDir }).errors.join("\n"),
+      ).not.toContain(`Image Node adapter ${source}`);
+      fixtureFile(
+        "tsconfig.runtime.json",
+        JSON.stringify({
+          compilerOptions: { strict: false, noEmit: true },
+          include: ["apps/platform/sandbox-native/**/*.mts"],
+        }),
+      );
+      expect(
+        checkArchitecture({ rootDir: tempDir }).errors.join("\n"),
+      ).toContain(`Unchecked image TypeScript ${source}`);
+      fixtureFile(
+        "tsconfig.runtime.json",
+        JSON.stringify({
+          compilerOptions: { strict: true, noEmit: true },
+          include: ["apps/platform/sandbox-native/**/*.mts"],
+          exclude: ["apps/platform/sandbox-native/process.mts"],
+        }),
+      );
+      expect(
+        checkArchitecture({ rootDir: tempDir }).errors.join("\n"),
+      ).toContain(`Unchecked image TypeScript ${source}`);
+      fixtureFile(
+        "tsconfig.runtime.json",
+        JSON.stringify({
+          compilerOptions: { strict: true, noEmit: true },
+          include: ["apps/platform/sandbox-native/**/*.mts"],
+        }),
+      );
+      fixtureFile(
+        "turbo.json",
+        JSON.stringify({ tasks: { "//#check:repo": { dependsOn: [] } } }),
+      );
+      expect(
+        checkArchitecture({ rootDir: tempDir }).errors.join("\n"),
+      ).toContain(`Unchecked image TypeScript ${source}`);
     });
 
     it("rejects a restored hosted viewer and its fixture harness", () => {

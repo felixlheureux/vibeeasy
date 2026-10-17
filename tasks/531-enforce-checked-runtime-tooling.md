@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [337](337-test-performance-and-coverage-preservation-acceptance.md)
 **Open questions:** none
@@ -47,11 +47,11 @@ This is one static-enforcement outcome. Preserve 327's isolated positive fixture
 
 ## Behavior and acceptance
 
-- [ ] AC1: Applicable dependency rules inspect all supported source extensions, including image-owned runtime modules; a forbidden import cannot pass by renaming its file.
-- [ ] AC2: A new untyped platform helper fails with its path and the required checked-source policy; retained explicit fixtures/configs/vendor inputs pass.
-- [ ] AC3: A protected `.mts` implementation excluded from all invoked strict compiler programs fails, even if a handwritten declaration or a misleading include string exists.
-- [ ] AC4: Existing migration exceptions identify exact paths and owners 532–535; absent/stale entries fail, and the final migration can leave no substantial platform runtime exception.
-- [ ] AC5: Controlled fixtures prove rejection and legitimate acceptance without repeated real-root scans, new heavyweight gates or weakened existing architecture assertions.
+- [x] AC1: Applicable dependency rules inspect all supported source extensions, including image-owned runtime modules; a forbidden import cannot pass by renaming its file.
+- [x] AC2: A new untyped platform helper fails with its path and the required checked-source policy; retained explicit fixtures/configs/vendor inputs pass.
+- [x] AC3: A protected `.mts` implementation excluded from all invoked strict compiler programs fails, even if a handwritten declaration or a misleading include string exists.
+- [x] AC4: Existing migration exceptions identify exact paths and owners 532–535; absent/stale entries fail, and the final migration can leave no substantial platform runtime exception.
+- [x] AC5: Controlled fixtures prove rejection and legitimate acceptance without repeated real-root scans, new heavyweight gates or weakened existing architecture assertions.
 
 | Scenario / criterion | Expected result | Proof owner |
 | --- | --- | --- |
@@ -89,15 +89,10 @@ Follow the [completion and Git delivery procedure](../docs/task-authoring.md#com
 
 ## Completion record
 
-Not started. Fill with concise, reproducible evidence during execution:
-
-- Starting state: branch / base / target / predecessor / unrelated changes.
-- Implemented: AC → observable result and authoritative owner.
-- Design review: actual caller/owner map, runtime and compiler entry points, changed validation/failure/cleanup branches, removed duplication and resolved deviations.
-- Research: exact installed pins / official source / consequence where applicable.
-- Verification: commands / discovered cases / candidate or image / results; distinguish local proof from existing external obligations.
-- Removal and docs: obsolete paths and policy entries removed; retained assertion owners and updated contracts.
-- Open questions: none at completion; otherwise exact blocker, owner and next action.
-- Debug residues: removed or explicit retained reason/next action.
-- Delivery: commit SHA / target / verified remote result in the final report.
-- Follow-ups: independent optional improvements only; no required behavior or proof deferred.
+- Starting state: clean `main` at `b0ef7d99ddfb3cdc0033987ae0c1766667e35f9e`, tracking `origin/main`; 337 complete at that revision. No unrelated edits, untracked files or owned processes.
+- Implemented: AC1 uses one executable-source extension predicate across platform, dispatch, browser, contracts, UI, schema and OAuth loops; image roots enter the platform import pass with Node adapter restrictions. AC2/AC4 scan maintained app/package/config/script roots and reject JavaScript outside the exact path inventory in `scripts/check-architecture.ts`; entries give purpose and 532–535 migration owner. Stale entries fail on the real root. Raw test Worker/native fixtures remain exact exceptions; runner/dashboard, template, vendor and tool config surfaces remain independently owned. AC3 resolves the actual reached `tsc` configs through TypeScript and checks strict `noEmit` program membership for non-declaration files in five image roots; `.d.mts` is not coverage. AC5 uses temporary controlled repositories only.
+- Design review: root `check` → Turbo `check:repo` → `check:static` → `check:architecture` owns policy; root tooling and Platform typecheck commands reached through Turbo own compiler proof. The checker reads source/config only, adds path-bearing failures, and creates a TypeScript program only when image TypeScript exists. No runtime state, retries, provider access, cleanup path or customer trust boundary changed. Existing architecture assertions remain in their owner; no runtime compatibility code or duplicate checker was added. The prior extension filters were replaced where their production rule was the same; test discovery stays separate.
+- Research: installed TypeScript `5.9.3` TypeScript API (`readConfigFile`, `parseJsonConfigFileContent`, `createProgram`) resolves compiler options and actual program source membership; no provider/protocol assumption or dependency upgrade.
+- Verification: focused `corepack pnpm exec vitest run --config vitest.root.config.ts tests/architecture.test.ts tests/test-lanes.test.ts` passed, 67 cases in 2 files; `corepack pnpm exec tsc -p tsconfig.tooling.json --noEmit` and `corepack pnpm check:architecture` passed on the candidate. Fresh final `corepack pnpm check --force --summarize` passed on the completed candidate. External acceptance is not applicable; no cloud/host/deployment proof claimed.
+- Removal and docs: replaced obsolete extension-specific production predicates; no runtime implementation or temporary migration entry removed yet. Updated `docs/code-architecture.md` and `docs/testing.md`; preserved 327 fixture isolation and 331/332/337 validation graph.
+- Open questions: none. Debug residue: none. Delivery: completion commit to `origin/main`, SHA and remote verification reported by the final response. Follow-ups: only the already assigned 532–535 migrations; no 531 proof deferred.
