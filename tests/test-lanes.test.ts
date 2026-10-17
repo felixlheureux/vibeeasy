@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,6 +16,21 @@ import workerPolicy from "../vitest.worker.shared.js";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
+type DryTask = {
+  taskId: string;
+  command: string;
+  dependencies: string[];
+};
+const dryTasks = (...args: string[]): DryTask[] =>
+  JSON.parse(
+    execFileSync(
+      process.execPath,
+      ["--import", "tsx", "scripts/repository-tasks.ts", ...args, "--dry=json"],
+      { cwd: root, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 },
+    ),
+  ).tasks;
+const executable = (tasks: DryTask[]) =>
+  tasks.filter((task) => task.command !== "<NONEXISTENT>");
 const select = (cwd: string, config: typeof platformUnit) =>
   globSync(config.test?.include ?? [], {
     cwd: resolve(root, cwd),
@@ -190,5 +206,91 @@ describe("test resource lane ownership", () => {
         expect(scripts[lane]).toMatch(/^vitest run --config /);
       }
     }
+  });
+
+  it("keeps selected package and resource leaves free of dependency test suites", () => {
+    for (const [pkg, lane] of [
+      ["@vibeeasy/auth", "test:unit"],
+      ["@vibeeasy/auth", "test:integration"],
+      ["@vibeeasy/auth", "test:worker"],
+      ["@vibeeasy/platform", "test:unit"],
+      ["@vibeeasy/platform", "test:integration"],
+      ["@vibeeasy/platform", "test:worker"],
+      ["@vibeeasy/platform", "test:worker:cli"],
+      ["@vibeeasy/platform", "test"],
+      ["@vibeeasy/db", "test"],
+      ["@vibeeasy/control-panel", "test"],
+    ] as const) {
+      const tasks = dryTasks(lane, `--filter=${pkg}`);
+      expect(
+        executable(tasks).map((task) => task.taskId),
+        `${pkg} ${lane}`,
+      ).toEqual([`${pkg}#${lane}`]);
+      expect(
+        tasks.find((task) => task.taskId === `${pkg}#${lane}`)?.dependencies,
+      ).toEqual([]);
+    }
+  });
+
+  it("retains every complete-gate owner and its nested starter/static proof", () => {
+    const tasks = dryTasks("check:repo");
+    expect(
+      executable(tasks)
+        .map((task) => task.taskId)
+        .toSorted(),
+    ).toEqual(
+      [
+        "//#check:repo",
+        "//#test:root",
+        "//#test:starter",
+        "//#typecheck:tooling",
+        "@vibeeasy/auth#test:integration",
+        "@vibeeasy/auth#test:unit",
+        "@vibeeasy/auth#test:worker",
+        "@vibeeasy/auth#typecheck",
+        "@vibeeasy/config#test",
+        "@vibeeasy/config#typecheck",
+        "@vibeeasy/contracts#test",
+        "@vibeeasy/contracts#typecheck",
+        "@vibeeasy/control-panel#build",
+        "@vibeeasy/control-panel#test",
+        "@vibeeasy/control-panel#typecheck",
+        "@vibeeasy/db#test",
+        "@vibeeasy/db#typecheck",
+        "@vibeeasy/dispatch#test",
+        "@vibeeasy/dispatch#typecheck",
+        "@vibeeasy/platform#test:integration",
+        "@vibeeasy/platform#test:unit",
+        "@vibeeasy/platform#test:worker",
+        "@vibeeasy/platform#test:worker:cli",
+        "@vibeeasy/platform#typecheck",
+        "@vibeeasy/ui#typecheck",
+        "vibeeasy-app#typecheck",
+        "vibeeasy-basic#build",
+        "vibeeasy-basic#typecheck",
+        "vibeeasy-game#build",
+        "vibeeasy-game#typecheck",
+        "vibeeasy-website#build",
+        "vibeeasy-website#typecheck",
+      ].toSorted(),
+    );
+    const byId = new Map(tasks.map((task) => [task.taskId, task]));
+    expect(byId.get("//#test:root")?.dependencies).toContain("//#test:starter");
+    expect(byId.get("//#check:repo")?.dependencies).toEqual(
+      expect.arrayContaining([
+        "//#test:root",
+        "//#typecheck:tooling",
+        "@vibeeasy/control-panel#build",
+      ]),
+    );
+    expect(byId.get("//#check:repo")?.command).toBe(
+      "corepack pnpm test:starter:live-d1 && corepack pnpm check:static",
+    );
+    expect(byId.get("//#test:starter")?.command).toContain(
+      "--filter vibeeasy-game test",
+    );
+    const { scripts } = JSON.parse(read("package.json"));
+    expect(scripts["check:static"]).toContain("corepack pnpm sandbox:check");
+    expect(scripts["check:static"]).toContain("corepack pnpm docs:check");
   });
 });

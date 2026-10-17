@@ -12,11 +12,6 @@
       "context": "Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the current-source review and preservation ledger. Completed [324](324-test-performance-baseline-and-proof-inventory.md) records the completed-498 baseline; execute the listed children against its evidence, and 337 owns final local acceptance. Preserve current assertions, real boundaries, failure detection and complete fresh validation. Use focused iteration and one final fresh gate per changed implementation candidate; do not repeat full suites for unchanged evidence. Unsafe or unhelpful cache/concurrency/consolidation candidates may remain unchanged with evidence. This track has no dependency on future backend/cloud acceptance and admits no hosted tests or deployment.",
       "tasks": [
         {
-          "file": "tasks/331-focused-test-graph-and-complete-gate.md",
-          "summary": "Keep focused test selection narrow and the complete gate complete.",
-          "hold": null
-        },
-        {
           "file": "tasks/332-content-correct-local-validation-cache.md",
           "summary": "Allow only audited, content-correct local caching with verified fresh execution.",
           "hold": null

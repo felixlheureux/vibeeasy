@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [330](330-independently-selectable-project-integration-tests.md), [324](324-test-performance-baseline-and-proof-inventory.md), [327](327-static-checker-positive-fixture-isolation.md), [328](328-mcp-instruction-and-discovery-test-consolidation.md)
 **Open questions:** none
@@ -105,13 +105,13 @@ One outcome: leaf commands select only intended validation and necessary prerequ
 
 ## Behavior and acceptance
 
-- [ ] AC1: leaves no longer run unrelated dependency test aggregates, with actual expanded-graph evidence;
-- [ ] AC2: every baseline proof owner remains reachable from its complete/explicit gate;
-- [ ] AC3: genuine generated/build/fixture prerequisites and failure propagation remain;
-- [ ] AC4: partial commands are explicitly scoped and zero-selection cannot silently pass;
-- [ ] AC5: full `check` still runs App/retained-starter/Worker/CLI/static/build and Vite/D1 restart proof;
-- [ ] AC6: launcher signals/environment, fixed-port safety and CI trigger policy are preserved;
-- [ ] AC7: graph tests, representative clean leaf runs and complete fresh gate pass.
+- [x] AC1: leaves no longer run unrelated dependency test aggregates, with actual expanded-graph evidence;
+- [x] AC2: every baseline proof owner remains reachable from its complete/explicit gate;
+- [x] AC3: genuine generated/build/fixture prerequisites and failure propagation remain;
+- [x] AC4: partial commands are explicitly scoped and zero-selection cannot silently pass;
+- [x] AC5: full `check` still runs App/retained-starter/Worker/CLI/static/build and Vite/D1 restart proof;
+- [x] AC6: launcher signals/environment, fixed-port safety and CI trigger policy are preserved;
+- [x] AC7: graph tests, representative clean leaf runs and complete fresh gate pass.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -194,3 +194,12 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Include old/new expanded graph, moved edges, actual leaf startup counts and full inventory reconciliation under Tests.
+
+### Completed 2026-10-16 — local graph and complete gate
+
+- **Starting state:** `main` at `5bfe718a`, tracking `origin/main` at the same SHA; clean tracked/index/untracked checkout, no ahead commits or unrelated edits. 324, 327, 328 and 330 were complete. The historical 497 pointer is not this assignment; no 497 work was present. No cloud, provider, native or deployed operation was started.
+- **Decision/research:** Pinned Turbo 2.11.7 dry JSON and CLI help, pnpm 12.5.1, Vitest 4.1.11 help, and the official Turbo [task configuration](https://turborepo.dev/docs/crafting-your-repository/configuring-tasks) / [run reference](https://turborepo.dev/docs/reference/run) establish `^` dependency, root task, filter and forwarded-argument semantics. The real source imports in selected leaves have no build-output prerequisite: an archive checkout without generated outputs ran the selected unit, integration, Worker and CLI cases after an offline lockfile install. PostgreSQL remains the integration config's one real global fixture; workerd/Wrangler use their existing configs. No launcher, package script, fixture, environment, concurrency, cache or product behavior changed.
+- **Graph (AC1–AC3):** Removed the generic `test → ^test` and four `test:unit` / `test:integration` / `test:worker` / `test:worker:cli → ^test:lanes` edges. They ordered *tests*, not generated inputs. Explicit `//#test:root` edges still reach Auth/Platform `test:lanes`, Config/Contracts/DB/Dispatch/dashboard tests and starter tests; `//#test:packages:run` still names its own ordinary package owners. `test:lanes` remains the commandless Auth/Platform aggregate. The real complete `check:repo` dry graph changed from 41 to 39 nodes only by losing two non-script transit nodes; both versions have the identical **32 executable task IDs**, each executed once. Filtered Platform unit and integration each changed from seven nodes/four executable suites to **one node/one suite**; Platform `test:lanes` changed from 11 nodes/seven executables to five nodes/four executables; unfiltered Worker/CLI/starter changed from 35 nodes/seven executables to 27 nodes/four executables. Native foundation remains one independent executable node. Nested `test:starter` invokes App, Basic, Website and Game; `check:repo` invokes `test:starter:live-d1` then six static commands. These shell children are not extra Turbo nodes.
+- **Focused/failure proof (AC1, AC3, AC4, AC6, AC7):** `tests/test-lanes.test.ts` passed **9/9**, including installed-Turbo expanded graphs for ten selected package/leaves and the exact 32-node full executable inventory. In the clean source checkout, `pnpm tasks test:unit --filter=@vibeeasy/platform -- src/sandbox/local-d1.test.ts` ran only Platform (1 Turbo task, 5/5 cases); the same selected integration command ran one real PostgreSQL fixture (1 task, 9/9 Project cases). A selected workerd file passed 1/1 and the Wrangler/D1 CLI file passed 3/3. Forwarded `--` filename reached Vitest. A nonexistent unit filename failed with exit 1 and explicit “No test files found”. In the disposable checkout, a deliberately failing root prerequisite exited 9 and prevented its dependent Platform unit task from starting; no source candidate used that probe. The original fixed port 5173 was free before the gate. The unchanged launcher forwards signals/exits, Turbo retains strict environment mode and narrow pass-through, and CI remains `workflow_dispatch` only. No secret injection or hosted fixture was used.
+- **Complete inventory (AC2, AC5, AC7):** Fresh `corepack pnpm check --summarize` on the final executable candidate passed **32/32, zero cached, 8m14.042s**. The observed Vitest summaries total **223 files/2,338 cases**, plus Website's two Node tests and the non-Vitest Vite/D1 restart. This is the current post-325–330 denominator; 324's historical 222/2,345 is not a claim of identical test cases after those authorized changes. Platform integration passed 45 files/521 cases, Platform unit 57/660, Platform Worker 16/87 plus App-auth runtime 1/13, CLI 1/3, dashboard 24/396, and root 37/377. App/Basic/Game tests, Auth, Config/Contracts/DB/Dispatch, typechecks, Basic/Website/Game/dashboard builds and all static owners passed. The `check:repo` tail reported **“Fresh Vite env.DB sees the migrated table and retained row.”** The fixed port was serial inside that one complete gate. Native foundation/DB/build/migration/egress, provider/hosted/OAuth-browser/LLM remain separately owned explicit lanes and were not mislabeled as full-gate proof.
+- **Affected checks and cleanup:** `corepack pnpm typecheck:tooling`, `corepack pnpm check:architecture`, targeted Biome, `corepack pnpm docs:check` and `git diff --check` passed. An initial focused run was blocked by the tool sandbox's child-spawn `EPERM` and the dry JSON capture buffer; the helper now supplies a bounded 10 MiB capture and the selected test passed with local subprocess access. A first tooling typecheck caught a possibly undefined tuple element; `as const` fixed it and the check passed. The separate minimal Turbo fixture was invalid in single-package mode and then stalled before its script; it was interrupted and replaced with the successful failure probe in the disposable repository checkout. The owned clean checkout, fixture and temporary graph/gate logs were removed after recording bounded evidence above. No owned PostgreSQL container or port 5173 listener remains; the three pre-existing workerd containers were preserved. Docs owners `docs/testing.md` and `docs/local-development.md` now state actual one-task outer cap and focused/completion selection; no public product/configuration contract changed. No stale source paths were retained or new command added. Open questions: none.

@@ -21,7 +21,7 @@
     },
     "test": {
       "cache": false,
-      "dependsOn": ["^test"]
+      "dependsOn": []
     },
     "build": {
       "cache": false
@@ -73,19 +73,19 @@
     },
     "test:unit": {
       "cache": false,
-      "dependsOn": ["^test:lanes"]
+      "dependsOn": []
     },
     "test:integration": {
       "cache": false,
-      "dependsOn": ["^test:lanes"]
+      "dependsOn": []
     },
     "test:worker": {
       "cache": false,
-      "dependsOn": ["^test:lanes"]
+      "dependsOn": []
     },
     "test:worker:cli": {
       "cache": false,
-      "dependsOn": ["^test:lanes"]
+      "dependsOn": []
     },
     "test:lanes": {
       "cache": false,
