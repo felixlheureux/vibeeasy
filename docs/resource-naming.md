@@ -209,6 +209,8 @@ Auth OAuth protocol storage uses environment-scoped KV namespaces `oauth-dev` an
 
 Project source archives use `development-source/v1/<provider-backup-uuid>.tar.zst` in the environment-owned private bucket. PostgreSQL artifact records establish Project ownership; names alone do not. Local `vibeeasy/dev` has no required remote.
 
+The defined saved-source manifest yields a content SHA-256 revision. Future immutable R2 keys remain Project-scoped and Worker-derived from authorized internal Project identity; the digest alone grants no ownership or read/delete authority. Task 474 owns the key layout and storage behavior, and the active archive key above remains in use until the later cutover.
+
 # 6. Stable per-Project identity token
 
 Generated Project infrastructure must never depend on mutable Project name/slug.

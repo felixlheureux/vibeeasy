@@ -52,6 +52,7 @@ describe("typed policy ownership", () => {
       maxSourceArchiveEntryBytes: 8_388_608,
       maxSourceArchiveEntries: 4096,
       maxSourceArchivePathBytes: 4096,
+      maxSourceManifestBytes: 17_432_640,
       maxOutputBytes: 1_048_576,
       maxOutputLines: 2_000,
     });

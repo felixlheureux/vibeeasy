@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [500](500-website-development-validation.md)
 **Open questions:** none
@@ -99,12 +99,12 @@ Choose small helper names/file splits and repository-consistent test placement. 
 
 ## Behavior and acceptance
 
-- [ ] AC1: Equivalent complete source inventories produce the same bounded canonical SHA-256 revision; path, mode or byte changes change its identity, and unsafe or oversized entries are rejected before publication. Every locked decision and named milestone remains required.
-- [ ] AC2: Milestone 2's concrete deliverable (centralize the inclusion contract) is implemented through the canonical owners and proven.
-- [ ] AC3: Milestone 3's concrete deliverable (prove identity and rejection behavior) is implemented through the canonical owners and proven.
-- [ ] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
-- [ ] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
-- [ ] AC6: Required focused/final checks and documentation are current, with exact commands, remaining external limitations and owned cleanup reported.
+- [x] AC1: Equivalent complete source inventories produce the same bounded canonical SHA-256 revision; path, mode or byte changes change its identity, and unsafe or oversized entries are rejected before publication. Every locked decision and named milestone remains required.
+- [x] AC2: Milestone 2's concrete deliverable (centralize the inclusion contract) is implemented through the canonical owners and proven.
+- [x] AC3: Milestone 3's concrete deliverable (prove identity and rejection behavior) is implemented through the canonical owners and proven.
+- [x] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
+- [x] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
+- [x] AC6: Required focused/final checks and documentation are current, with exact commands, remaining external limitations and owned cleanup reported.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -146,6 +146,10 @@ Delete obsolete owned paths and instructions completely; map retained assertions
 
 ## Verification
 
+```runner-validation
+{"checks":["complete"]}
+```
+
 Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
 
 ### Tests / verification ladder
@@ -174,3 +178,14 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+
+### Local implementation evidence — 2026-10-17
+
+- Starting state: `main`/`origin/main` at `f3772986`; index, worktree, untracked scan and local-commit scan were clean. Predecessor 500 is complete. No unrelated edits or owned processes were found. Remote: `git@github.com:vibeeasy/platform.git`.
+- AC1/AC3: `development-source/manifest.ts` owns strict `vibeeasy-source/1` canonical JSON, sorted POSIX paths, one regular-file record per file, executable Boolean, SHA-256 content digest field and SHA-256 serialized revision. It rejects duplicate/prefix collisions, invalid UTF-8 round trips, traversal/drive/absolute/backslash/control paths and count/path/file/tree/manifest limits before full-tree serialization. The focused test proves input order independence, parser round trip, path/mode/size/digest identity changes, noncanonical bytes, unsupported types and all five limits. Empty files and non-ASCII names pass. File-byte SHA is supplied by the later capture owner; this format cannot attest unprovided file bytes.
+- AC2/AC4: `development-source/policy.ts` owns new complete-tree admission independently of Git ignore/index state; the manifest validator calls it on each entry. `node_modules`, `.wrangler`, `.vite`, `.cache`, `.data`, `.pnpm-store`, `.turbo`, `.git` and capture staging are excluded at nested directory depth; build/dist/coverage roots are excluded at the source root so a nested `src/dist` remains eligible. `.env.example`, hidden configuration, lockfiles, migrations and assets remain eligible; `.env*` except `.env.example` and `.dev.vars*` are excluded. Focused tests assert each category, a changed-ignore-file scenario and actual source paths from all four templates. Current DirectoryBackup retains its own `.git`-preserving rule until replacement; no current capture/restore/export wiring or autosave is claimed. Task 473 owns complete native inventory, and 484 owns saved-source export.
+- Failure ledger (candidate `f3772986` plus this task diff): duplicate/prefix/path escape and unsupported type → `canonicalSourceManifest`, focused rejection case, passed with `path_collision`/`unsafe_path`/`unsupported_entry`; excluded secret/generated/capture/Git path → same case, passed with `excluded_*`; entry/path/file/tree/manifest bound → focused limit case, passed with named limit; reordered serialized bytes → parser case, passed with `noncanonical_manifest`; Git ignore or assume-unchanged → policy has no Git metadata input, ignore-change eligibility passed locally, full filesystem inventory/assume-unchanged behavior remains explicitly assigned to 473. No reduced manifest is returned on rejection. Latest completed revision is not mutated by this pure format capability; publication behavior belongs to 475.
+- AC5: Config retains browser-safe source limits and adds the manifest byte allocation to QuotaPolicy; no environment override, public DTO, R2 key, provider access or error wrapper. The source-policy error carries a bounded category/path and does not catch or replace upstream errors. Existing backup callers/tests remain in place because their last caller has not changed. Design review found one new internal format and one inclusion owner, no parallel active capture path, no transaction, external effect, cleanup or retry mechanism. New files compile under Platform's strict TypeScript program.
+- AC6 verification: `corepack pnpm --filter @vibeeasy/platform test:unit src/development-source/manifest.test.ts` 4/4; `corepack pnpm --filter @vibeeasy/config test` 38/38; Platform `tsc --noEmit`, architecture and `docs:check` passed. Final `corepack pnpm check --summarize` passed 40/40 tasks, zero cached, 8m1.276s; Turbo summary `.turbo/runs/3KpWPh0EKUjvelte3qXrSnLuVAh.json`. A restricted direct docs check first failed because Node `spawnSync` reported EPERM after successful Python execution; read-only rerun with subprocess access passed, as did the complete gate's docs check. No cloud, provider, deployment or host proof was run; 490 owns integrated hosted source acceptance.
+- Research: pinned Node 24.21.0 supports stable global TextEncoder/TextDecoder and WebCrypto SHA-256 digest per [Node globals](https://nodejs.org/docs/latest/api/globals.html) and [Node v24 WebCrypto](https://nodejs.org/download/release/v24.16.0/docs/api/webcrypto.html). The current pinned runtime and focused parser test establish the observed UTF-8/serialization behavior; the parent 471 retains the official Git and R2 research. No new dependency was added.
+- Docs/removal: architecture, configuration and resource-naming owners updated for the defined capability while preserving the active archive description. No old code is removed before its last caller changes. No debug probes or temporary resources remain. Open questions: none. External transfer/recovery/publication acceptance stays with its named later tasks.

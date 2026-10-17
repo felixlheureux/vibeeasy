@@ -5,4 +5,6 @@ export const sourceArchivePolicy = Object.freeze({
   maxSourceArchiveEntryBytes: 8 * 1024 * 1024,
   maxSourceArchiveEntries: 4096,
   maxSourceArchivePathBytes: 4096,
+  // A complete v1 JSON manifest has at most one bounded record per file.
+  maxSourceManifestBytes: 4096 * (4096 + 160) + 64,
 });

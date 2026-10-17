@@ -17,6 +17,7 @@ export const QuotaPolicySchema = z.object({
     maxSourceArchiveEntryBytes: positive,
     maxSourceArchiveEntries: positive,
     maxSourceArchivePathBytes: positive,
+    maxSourceManifestBytes: positive,
     maxOutputBytes: positive,
     maxOutputLines: positive,
   }),
