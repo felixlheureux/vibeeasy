@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [334](334-bounded-wrangler-d1-fixture-invocations.md).**
+**Next: [335](335-postgres-migration-proof-query-consolidation.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -16,7 +16,6 @@ Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the curren
 
 | Task | Outcome | Human hold |
 | --- | --- | --- |
-| [334](334-bounded-wrangler-d1-fixture-invocations.md) | Batch useful retained D1 fixtures or document why no change is needed. | — |
 | [335](335-postgres-migration-proof-query-consolidation.md) | Consolidate migration-proof queries; preserve current catalog and retired-Starter absence. | — |
 | [336](336-measured-validation-concurrency-policy.md) | Measure one safe concurrency candidate or retain current policy. | — |
 | [337](337-test-performance-and-coverage-preservation-acceptance.md) | Accept preserved local coverage/isolation and measured performance; return to the workspace queue. | — |

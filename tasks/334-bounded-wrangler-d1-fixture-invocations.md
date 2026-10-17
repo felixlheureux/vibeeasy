@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [333](333-notes-authenticated-fixture-cost-reduction.md), [324](324-test-performance-baseline-and-proof-inventory.md)
 **Open questions:** none
@@ -36,11 +36,11 @@ Routine helper/test placement is delegated within this boundary. A completed tas
 
 ## Behavior and acceptance
 
-- [ ] AC1: The current applicability record names an independently retained fixture and complete assertion map, or explains why only soon-retired/unsafe/unhelpful candidates exist; no wait for 491 and no premature test deletion.
-- [ ] AC2: Any batching reduces measured redundant launches without changing independent results, statement ordering or failure visibility; otherwise the unchanged outcome has concrete evidence.
-- [ ] AC3: Every retained CLI/isolation/migration/value assertion remains real and independently selectable; snapshot-only export/import behavior is not resurrected.
-- [ ] AC4: Added multi-result parsing rejects missing, malformed or failed results, with original nonzero exits, bounds and exact fixture cleanup preserved.
-- [ ] AC5: Applicable focused and final gates pass on the clean candidate; documentation distinguishes historical counts, current measurements and unrun/non-applicable checks.
+- [x] AC1: The current applicability record names an independently retained fixture and complete assertion map, or explains why only soon-retired/unsafe/unhelpful candidates exist; no wait for 491 and no premature test deletion.
+- [x] AC2: Any batching reduces measured redundant launches without changing independent results, statement ordering or failure visibility; otherwise the unchanged outcome has concrete evidence.
+- [x] AC3: Every retained CLI/isolation/migration/value assertion remains real and independently selectable; snapshot-only export/import behavior is not resurrected.
+- [x] AC4: Added multi-result parsing rejects missing, malformed or failed results, with original nonzero exits, bounds and exact fixture cleanup preserved.
+- [x] AC5: Applicable focused and final gates pass on the clean candidate; documentation distinguishes historical counts, current measurements and unrun/non-applicable checks.
 
 | Criterion | Scenario / proof owner |
 | --- | --- |
@@ -75,6 +75,12 @@ Follow [task delivery](../docs/task-authoring.md#completion-and-git-delivery). R
 
 ## Completion record
 
-Pending. The original pre-redesign audit observed three export/import/schema cases with 7, 6 and 2 source-visible launches, and a first-result-only query helper. Those are historical observations, not current retained obligations or measured savings. 491 schedules removal of snapshot-only exporters and tests. This specification resolves that conflict; no implementation, applicability verdict, timing or runtime acceptance is claimed.
+**Starting state.** Clean `main` at `03e02760`, equal to `origin/main`; no staged, unstaged or untracked work. Completed 333 and 324 evidence was read, along with 491's planned removal inventory. No owned Wrangler/Vitest process or disposable D1 fixture was running. The established delivery target is `origin/main`.
 
-During execution record candidate/current owner, applicability decision, AC evidence, pin/result format if used, commands/discovered cases, cleanup, docs, Open questions and Git delivery. Required defects cannot become optional follow-ups.
+**Applicability and preserved assertions (AC1–AC3).** The 324 inventory's 15 *observed then* Wrangler launches (seven/six/two) belong to `apps/platform/tests/runtime-node/local-d1-export.runtime.test.ts`. Current source still has the same three selectable cases: explicit Project A/B state and marker isolation through export/import; SQL round trip with text, NULL, safe integer boundaries, index, trigger and audit rows; FTS virtual-table detection. Its first-result-only `query` parser is limited to this snapshot export/import fixture. Task 491 explicitly removes that feature and this test file later; 334 cannot spend an optimization on it or delete it early. Those 15 are historical 324 observations and current source-visible counts, **not** a fresh measured count or a speedup claim.
+
+The independently retained `tests/app-live-d1.ts` has exactly two source-visible Wrangler launches. The first applies committed migrations before the real signup, Notes API write and `env.DB` read. The second follows a Vite stop and creation of `0002_runtime_coherence.sql`; a fresh Vite process must then see both the retained row and new table. Combining the launches would remove the before/after migration and restart observation. Its disposable source/D1 root and `finally` cleanup remain intact. `apps/platform/src/sandbox/local-d1.test.ts` uses a fake command result to check one migration invocation and its failure/unknown-outcome bounds; it is not a real CLI batching target. Native `development-db.runtime.test.ts` calls Wrangler directly only inside the snapshot restoration journeys scheduled for 491 removal; its retained auth-role journey has no direct D1 execute. App Worker tests exercise real local D1 through workerd, not redundant Wrangler CLI launches. No independently retained fixture has compatible redundant setup/read invocations under 334's boundary. No fixture or product file changed, so all existing selections and assertions remain as they were. The fresh full gate in 333 on this starting commit passed the Vite/D1 restart journey; 324's selected CLI fixture ran on its recorded earlier candidate. Neither is claimed as a new run here.
+
+**Decision and checks (AC2, AC4–AC5).** Preserve the simpler implementation unchanged. No batching or parser was added, so multi-result parser negatives, before/after timing and process-count measurements are inapplicable. Existing CLI nonzero exits, deadlines, output bounds, state isolation and cleanup were not altered. The installed Platform Wrangler pin is `4.147.0`; CLI result-semantics research was unnecessary because no retained fixture uses a new mechanism. The preassigned unchanged-outcome gate is task/link/format and queue validation plus current-source review; executable focused/full selectors were not rerun and are not reported as passed by this task. No cloud/provider/host proof, deployment or shared resource operation was performed. Docs impact: none outside this task and generated queue view, because no test interface, runtime behavior or domain contract changed. Debug residues: none. **Open questions: none.**
+
+**Validation on this documentation-only candidate.** `corepack pnpm docs:check` passed (15 active docs, 484 task docs), including task contract and links; `python3 scripts/runner_queue.py --check`, `python3 -m json.tool tasks/queue.json` and `git diff --check` passed. The first sandboxed `docs:check` could not spawn its Python child (`EPERM`); the unchanged check passed with local VM subprocess access. A targeted Biome command selected zero files because the queue manifest is excluded, so it is **not** counted as a pass; the queue generator/validator and JSON parser cover that file. No temporary probe or owned process was left running.
