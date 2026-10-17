@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [542](542-maintained-uuidv7-generation.md).**
+**Next: [474](474-r2-source-revision-store.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -28,7 +28,6 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 
 | Task | Outcome | Human hold |
 | --- | --- | --- |
-| [542](542-maintained-uuidv7-generation.md) | Maintained UUIDv7 generation with unchanged public IDs | — |
 | [474](474-r2-source-revision-store.md) | Immutable R2 files/manifests | — |
 | [475](475-source-revision-publication-ledger.md) | Fenced revision publication | — |
 | [476](476-background-source-save-service.md) | One background save attempt | — |

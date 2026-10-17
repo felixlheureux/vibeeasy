@@ -10,6 +10,18 @@ import {
 } from "../src/ids.js";
 
 describe("public resource IDs", () => {
+  it("generates current-time UUIDv7 values with the RFC variant", () => {
+    const before = Date.now();
+    const uuid = newUuidV7();
+    const after = Date.now();
+    expect(uuid).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    const timestamp = Number.parseInt(uuid.slice(0, 8) + uuid.slice(9, 13), 16);
+    expect(timestamp).toBeGreaterThanOrEqual(before);
+    expect(timestamp).toBeLessThanOrEqual(after);
+  });
+
   it("round-trips UUIDv7 using the same Crockford encoding as Go", () => {
     for (let index = 0; index < 100; index++) {
       const uuid = newUuidV7();

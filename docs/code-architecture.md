@@ -201,7 +201,7 @@ UserId / UserInternalId
 
 Do not brand every string.
 
-Public Project parsing/formatting goes through the canonical `prj_...` implementation in `@vibeeasy/contracts`.
+Public Project parsing/formatting goes through the canonical `prj_...` implementation in `@vibeeasy/contracts`. The same package generates internal UUIDv7 values with the maintained `uuid` v7 export; its VibeEasy prefixes, Crockford encoding and canonical validation remain the public ID authority.
 
 ## 8. Canonical public schemas live in contracts
 
