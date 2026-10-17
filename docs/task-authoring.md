@@ -61,6 +61,12 @@ For asynchronous work distinguish request lifetime, operation outcome, local act
 
 Preserve newer correct code when task mechanics are stale. Verify the invariant, implement the remaining gap and record the deviation. Supported upstream mechanisms can change; hard product invariant conflicts need resolution, not silent redesign.
 
+## Dependency and reuse choice
+
+Newly authored or assigned code tasks identify the [dependency and reuse decision](external-dependency-research.md#dependency-and-reuse-decision) before introducing or copying a manual mechanism. The starting map names the current built-in/repository owner and already-declared package/image dependencies. State the supported API selected, or the concrete mismatch that requires custom code. Add a focused dependency only for demonstrated net simplification; do not require a new library for a small domain helper.
+
+Readiness includes the relevant runtime/wire/validation/bounds/retry/cancellation compatibility and the code or duplicate definitions that will disappear. Material external facts still need pinned-source research and their appropriate proof. Routine pin/helper choices stay delegated; a conflict with a hard invariant is resolved before implementation. Existing-code precedent or 'fewer lines' alone is not a reuse decision. Preserve already-admitted tasks; this rule adds no approval workflow or repository-wide rewrite.
+
 ## Applicable engineering contracts
 
 Use relevant rows as rule → current file/export → observable proof. Do not copy the table into every task or add implementation for an irrelevant row.
@@ -68,6 +74,7 @@ Use relevant rows as rule → current file/export → observable proof. Do not c
 | Concern | Decision and authoritative guidance |
 | --- | --- |
 | Architecture | Trace input → adapter → service/domain → state/narrow runtime port → provider. Reuse the actual owner and a known-good pattern; explain necessary deviations. [code-architecture.md](code-architecture.md) and AGENTS.md own the rules. No parallel transport-local business path or generic framework. |
+| Dependencies / reuse | Apply the [reuse decision](external-dependency-research.md#dependency-and-reuse-decision) before custom mechanisms: inspect built-ins, existing owners and installed APIs, then record compatibility, choice, concrete custom-code exceptions and removal. No import-only adoption or unchecked provider-type substitution. |
 | State / races / retry | Name authority, atomic guard, competitors, duplicates, lost-response evidence and restart/reconciliation. No unguarded check-then-act invariant, network-spanning DB transaction or blind replay of unknown effects. |
 | Trust / bounds | Classify trusted control data, untrusted customer/source/output data, public-safe output, internal/provider identity and secrets. Authorize before effects; bound at the expensive owner. Name partial-resource ownership and cleanup. |
 | Public contracts | One schema and derived types in @vibeeasy/contracts; name real consumers, independent server validation, decoding/serialization and deliberate compatibility/removal impact. [agent-interface.md](agent-interface.md) owns public behavior. No provider/DB-derived DTO duplicates. |
@@ -103,6 +110,7 @@ For newly authored or assigned code tasks, identify the actual caller → policy
 After implementation, review the actual diff and affected callers as a distinct pass before the final gate. Record a concise conclusion with concrete paths and proof, covering applicable risks:
 
 - One owner for each state transition, retry decision and contract; no second manager, duplicated schema, transport-local business path or generic framework introduced for a single caller.
+- The dependency/reuse choice matches the actual diff: supported APIs are used, duplicate mechanics/types are removed, and every retained new custom standard mechanism has a concrete compatibility reason. Check package/image pins and callers, not only imports or package presence.
 - Runtime validation of untrusted input, explicit bounds/config ownership, and real unknown/failure/cleanup behavior; no unchecked JSON cast, broad suppression, swallowed error or success-shaped fallback added to make checks pass.
 - Deleted obsolete implementation and coupled wiring; unchanged security/concurrency boundaries and meaningful failure assertions mapped to their retained owners.
 
@@ -173,5 +181,6 @@ Reviewed 2026-10-15 UTC (2026-10-14 America/Toronto):
 - [OpenAI prompting guidance](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra): contextual instructions, reduced duplication and explicit completion.
 
 These inform practice, not a guarantee of compliance. Repository-specific requirements and objective proof remain authoritative.
+
 
 

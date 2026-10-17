@@ -8,6 +8,32 @@ The goal is simple:
 
 Repository code and task files define VibeEasy's product invariants and intended architecture. Current official upstream sources define the supported implementation mechanisms. Both must be reconciled before coding.
 
+## Dependency and reuse decision
+
+Before writing a manual implementation of a standard mechanism, inspect the actual call sites and choose the smallest suitable owner in this order:
+
+1. Supported runtime/platform built-ins and an existing repository capability.
+2. A supported public API of a dependency already declared for the affected package or immutable image.
+3. A maintained focused dependency, only when it removes more implementation/maintenance obligations than it introduces.
+4. Custom code for the concrete behavior those mechanisms cannot supply.
+
+This applies to protocol framing, parsing/serialization, runtime validation, identifier/cryptographic algorithms, HTTP/provider clients, subprocess/stream plumbing and scheduling. It also applies before copying an existing manual pattern into another module. A small domain-specific helper does not require a package search campaign; a pure internal refactor may record why no dependency decision changed.
+
+Inspect package manifests, lockfiles, runtime/image installation and the actual existing API usage before searching for a new package. Do not replace an existing suitable Zod, SDK, ORM, UI or archive capability with another implementation merely because the agent remembers that pattern. A transitive installation is not a declared dependency; image tooling must use platform-owned pinned dependencies, never customer node_modules for trusted control code.
+
+For a material choice, record one concise decision in the task before implementation:
+
+| Evidence | Task-specific answer |
+| --- | --- |
+| Current owner and installed capability | Exact paths, direct dependency/version or built-in, and public API inspected |
+| Compatibility | Actual Worker/Node/browser/image runtime, compiler/bundle, wire format, validation and limits |
+| Failure and effects | Retry/redirect defaults, deadlines/cancellation through body consumption, unknown effects, resource cleanup and credential/log behavior |
+| Choice and removal | Reuse/adopt/retain custom; concrete reason, code removed, retained domain policy and verification owner |
+
+Library types are not runtime validation. SDK convenience cannot replace authorization, exact revision/receipt ownership, source integrity or unknown-outcome reconciliation. Disable incompatible defaults through supported configuration and verify the resulting boundary. Do not adopt an SDK if preserving these requirements requires a fork, private APIs, a second transport or wrappers that recreate the removed implementation.
+
+No extra human confirmation, standalone research deliverable, framework or redundant test is required by this decision. Reuse prior evidence only when the exact relevant version, runtime and behavior remain applicable. Recheck changed mechanisms; do not repeat unrelated research or upgrade dependencies incidentally. New task specifications and final design review name this decision; completed/in-flight tasks are not bulk rewritten.
+
 ## When research is mandatory
 
 Research is required before implementation when a task materially touches any external dependency whose behavior, API, security guidance, limits, or product availability could have changed.
@@ -199,3 +225,4 @@ Provider tests: executed / skipped + reason
 ```
 
 Do not claim research or provider verification that was not actually performed.
+

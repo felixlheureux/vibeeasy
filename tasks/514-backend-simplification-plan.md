@@ -135,6 +135,21 @@ The 2026-10-17 source review found a concrete enforcement gap: the common archit
 
 Each migration includes the [design review](../docs/task-authoring.md#design-review-evidence) of actual callers, state/policy owners, unknown-input validation, failure/cleanup and dead paths. Fix required coupled defects, not just extensions; do not invent a universal process/build/LSP/error framework. These tasks reuse the existing test fixtures and final gate. 517/518 retain later cross-domain mechanics, 482 retains saved-source build input, and current rollout/cloud owners and holds remain unchanged. The [queue manifest](queue.json) alone owns order.
 
+## Dependency reuse and manual-pattern drift
+
+The [2026-10-17 Cloudflare SDK compatibility review](../discussions/cloudflare-sdk-compatibility-2026-10-17.md) inspected the current adapters against official SDK 7.3.0 source/types. It retains bounded no-replay REST: successful raw responses do not bypass pre-return unbounded error reads, and generated multipart serialization is not equivalent to the current exact module upload. No Cloudflare SDK dependency/migration or second transport is added. Existing 518 remains shared byte-mechanics owner. This is source review, not hosted compatibility or a new deployment authorization.
+
+| Owner | Bounded outcome and removal |
+| --- | --- |
+| [539](539-standard-semantic-jsonrpc-transport.md) | Supported JSON-RPC transport replaces handwritten framing/request identity/dispatch; semantic policy and explicit byte/failure bounds remain |
+| [540](540-schema-validated-native-runtime-inputs.md) | Image-owned Zod schemas/inferred mode inputs replace repeated native structural validation and fabricated intersection fields |
+| [541](541-schema-validated-build-migration-inputs.md) | Image-owned build/migration input schemas remove structural parser/type mirrors; real SQL/source/credential policy stays intact |
+| [542](542-maintained-uuidv7-generation.md) | Maintained v7 generation replaces handwritten bit packing; canonical VibeEasy ID encoding/validation is unchanged |
+
+These tasks follow the currently admitted 473 in [the queue](README.md); do not edit, interrupt or retrospectively enlarge 473. Preserve 532–535's completed checked-source and native evidence, with new proof for each changed boundary. Each task names required runner/native proof and retains 489/490/504/525 rollout/acceptance ownership. No new framework, global client, schema registry or compatibility mode is authorized.
+
+[Dependency research](../docs/external-dependency-research.md#dependency-and-reuse-decision) owns built-in/existing-dependency-first selection and concrete custom-code exceptions. Task authoring, template and final design review now require that evidence for newly authored/assigned work, without a new approval gate or bulk rewriting completed/in-flight tasks.
+
 ## Removal and assessment coverage
 
 | Assessment concern | Decision / owning tasks |
@@ -198,3 +213,4 @@ No migration, provider effect, Project/source/production deletion, or Live route
 | Archive-only lifecycle/race fixtures and active instructions | Retired; independent membership races, development history, quota and restrictive provider ownership remain | Existing integration runners; historical applied SQL/seeded migration evidence stays explicit |
 
 516 introduces no provider deletion, runtime wake, release scheduler/replay or route write. Source ZIP archives remain independent. 489/490/504/525 retain coherent rollout and hosted acceptance.
+

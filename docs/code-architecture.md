@@ -1,5 +1,11 @@
 # Code architecture and enforcement guardrails
 
+## Dependency reuse boundary
+
+Before introducing a manual standard mechanism or copying one into another domain, apply the [dependency and reuse decision](external-dependency-research.md#dependency-and-reuse-decision). Reuse an existing suitable built-in, repository capability or declared dependency through its supported API. Keep domain state, authorization, bounds and external-effect policy at their existing owners; a library does not become a second coordinator or public contract authority.
+
+The current Cloudflare D1/WfP adapters retain bounded no-replay REST transport. The [Cloudflare SDK compatibility review](../discussions/cloudflare-sdk-compatibility-2026-10-17.md) records why SDK 7.3.0 is not adopted: unbounded pre-return error consumption and non-equivalent generated multipart construction would still require custom transport/wire handling. This decision does not prohibit a later evidence-backed supported replacement. Existing [518](../tasks/518-bounded-backend-response-reading.md) still owns shared bounded byte mechanics; no parallel SDK transport or provider framework is added.
+
 ## Database connection ownership
 
 `packages/db` exports one connected PostgreSQL mechanism. `createConnectedDatabase` creates a fresh ordinary `pg.Client`, awaits its connection before handing it to Drizzle, and returns a handle whose owner closes it once. `withConnectedDatabase` owns the same lifecycle for one action and reports a completed action’s close failure through the caller’s diagnostic sink. Failed connect closes the attempted client; failed action plus failed close retains both errors and the action as cause. No lazy driver subclass, query scheduler, pool, reconnect or retry exists. Auth and Platform own short invocation scopes; CLI, migrations and local/cloud fixtures hold explicit connected handles for their own lifetime and close before dropping fixture databases. Runtime/source/deployment phases close SQL scopes before native/provider waits through their owning tasks. Domain policy and error capture remain at their accountable owners. The database foundation is part of the undeployed coherent [514](../tasks/514-backend-simplification-plan.md) candidate; [the queue](../tasks/README.md) owns its rollout.
@@ -788,4 +794,5 @@ Native messages remain bounded/redacted under the existing public selection rule
 REST and content-only modern/legacy MCP reuse this mapper with actual phase and
 capture correlation. Known durable checkpoint and unresolved work remain distinct;
 no explanation changes authorization, retry, next_action or source/lease fences.
+
 

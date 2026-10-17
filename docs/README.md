@@ -26,7 +26,7 @@ Each row owns a different kind of information. Read and update the owner wheneve
 | [configuration.md](configuration.md) | Every meaningful timeout, TTL, retry interval, size/count/concurrency limit, quota, hostname, environment variable and operational constant |
 | [debugging.md](debugging.md) | Failure evidence, hypotheses, costly-run checkpoints, focused diagnosis and debug cleanup |
 | [testing.md](testing.md) | Test placement/discovery, validation cadence and metadata closeout, runners, fixtures, mocks, bounds, secrets/network policy, provider/browser/host proof, CI and flake policy |
-| [external-dependency-research.md](external-dependency-research.md) | Material provider/protocol/library assumptions, exact pins and official evidence |
+| [external-dependency-research.md](external-dependency-research.md) | Built-in/existing-dependency reuse decisions, concrete custom-code exceptions, material provider/protocol/library assumptions, exact pins and official evidence |
 | [resource-naming.md](resource-naming.md) | Naming/provisioning/reconciliation/deletion of provider, DNS, environment and test resources |
 | [platform-infrastructure.md](platform-infrastructure.md) | Long-lived infrastructure, OpenTofu/runtime ownership and deployed bindings |
 | [local-development.md](local-development.md) | Setup, commands, database/Worker profiles, ports, local config, readiness, builds and deployment procedures |
@@ -89,3 +89,4 @@ Update the authoritative owner in the same change that invalidates it. Repair re
 `corepack pnpm docs:check` validates required documents, local links and versioned task contracts. [Task-authoring](task-authoring.md#mechanical-checks-and-adoption) defines its limits. `corepack pnpm check:architecture` enforces selected code dependency/vocabulary rules.
 
 These checks do not prove that prose is consistent, that a plan shipped, or that a required test passed. Review those claims against the actual owner and evidence.
+

@@ -32,6 +32,26 @@
           "hold": null
         },
         {
+          "file": "tasks/539-standard-semantic-jsonrpc-transport.md",
+          "summary": "Standard semantic JSON-RPC transport with retained byte/failure bounds",
+          "hold": null
+        },
+        {
+          "file": "tasks/540-schema-validated-native-runtime-inputs.md",
+          "summary": "Image-owned native input schemas and inferred types",
+          "hold": null
+        },
+        {
+          "file": "tasks/541-schema-validated-build-migration-inputs.md",
+          "summary": "Image-owned build/migration input schemas and removal of manual mirrors",
+          "hold": null
+        },
+        {
+          "file": "tasks/542-maintained-uuidv7-generation.md",
+          "summary": "Maintained UUIDv7 generation with unchanged public IDs",
+          "hold": null
+        },
+        {
           "file": "tasks/474-r2-source-revision-store.md",
           "summary": "Immutable R2 files/manifests",
           "hold": null

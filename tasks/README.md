@@ -29,6 +29,10 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 | Task | Outcome | Human hold |
 | --- | --- | --- |
 | [473](473-native-source-capture.md) | Bounded native source capture | — |
+| [539](539-standard-semantic-jsonrpc-transport.md) | Standard semantic JSON-RPC transport with retained byte/failure bounds | — |
+| [540](540-schema-validated-native-runtime-inputs.md) | Image-owned native input schemas and inferred types | — |
+| [541](541-schema-validated-build-migration-inputs.md) | Image-owned build/migration input schemas and removal of manual mirrors | — |
+| [542](542-maintained-uuidv7-generation.md) | Maintained UUIDv7 generation with unchanged public IDs | — |
 | [474](474-r2-source-revision-store.md) | Immutable R2 files/manifests | — |
 | [475](475-source-revision-publication-ledger.md) | Fenced revision publication | — |
 | [476](476-background-source-save-service.md) | One background save attempt | — |

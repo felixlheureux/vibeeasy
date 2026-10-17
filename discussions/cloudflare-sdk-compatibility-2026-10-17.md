@@ -1,0 +1,37 @@
+# Cloudflare SDK compatibility review — 2026-10-17
+
+## Decision and scope
+
+Retain VibeEasy's narrow bounded REST adapters for production D1 provisioning and Workers for Platforms publication. Do not add `cloudflare` as a runtime dependency for this change. SDK 7.3.0 covers the relevant endpoints, but replacing these adapters would retain their domain logic and require additional response/wire wrappers; a net simplification is not established. Task 518 remains the existing owner for shared bounded response reading.
+
+Reviewed VibeEasy `ea00e59880dff595d3dcc049443d148acd6a45a5`: `cloudflare-d1.ts`, `cloudflare-publisher.ts`, `cloudflare-response.ts`, production binding verification, package manifests and Worker/image configuration. These are repository-relative deployment adapter names under `apps/platform/src/deployments/`. The SDK is not a declared Platform dependency. Reviewed the official `cloudflare/cloudflare-typescript` **v7.3.0** source, rather than assuming README examples prove compatibility.
+
+This is source/type/documentation review, not execution of the SDK in Workers, a real API request, a benchmark or hosted acceptance. No cloud resources were changed. A wire difference below establishes non-equivalence to the current adapter; it is not a claim that a real provider request was rejected.
+
+## Compatibility matrix
+
+| Boundary | SDK 7.3.0 evidence | VibeEasy consequence |
+| --- | --- | --- |
+| D1 create/get/list | [Database methods](https://github.com/cloudflare/cloudflare-typescript/blob/v7.3.0/src/resources/d1/database/database.ts) expose the current account-scoped endpoints | Endpoint coverage is suitable. Keep Project/resource ownership, exact-name matching, duplicate detection and finite inventory bounds. Do not substitute automatic traversal or total-count assumptions for existing bounded selection. |
+| WfP script/session/settings/content | [Scripts](https://github.com/cloudflare/cloudflare-typescript/blob/v7.3.0/src/resources/workers-for-platforms/dispatch/namespaces/scripts/scripts.ts), [asset session](https://github.com/cloudflare/cloudflare-typescript/blob/v7.3.0/src/resources/workers-for-platforms/dispatch/namespaces/scripts/asset-upload.ts), [settings](https://github.com/cloudflare/cloudflare-typescript/blob/v7.3.0/src/resources/workers-for-platforms/dispatch/namespaces/scripts/settings.ts) and [content](https://github.com/cloudflare/cloudflare-typescript/blob/v7.3.0/src/resources/workers-for-platforms/dispatch/namespaces/scripts/content.ts) cover the necessary routes | Coverage does not replace candidate tags, exact content/bindings checks, source applicability, publication receipts or SQL reconciliation. |
+| Retries | [Client](https://github.com/cloudflare/cloudflare-typescript/blob/v7.3.0/src/client.ts) defaults to two retries and retries selected transport/status failures | `maxRetries: 0` is supported and necessary where VibeEasy owns unknown-effect inspection. This default is configurable, not by itself a reason to reject the SDK. |
+| Successful response parsing | [Parser](https://github.com/cloudflare/cloudflare-typescript/blob/v7.3.0/src/internal/parse.ts) consumes `response.json()`/`text()` and returns typed data; resource methods unwrap `result` | Types are not runtime validation and do not establish `success: true`. Preserve bounded consumption and canonical validation. |
+| Raw response escape hatch | [APIPromise.asResponse](https://github.com/cloudflare/cloudflare-typescript/blob/v7.3.0/src/core/api-promise.ts) bypasses successful-body parsing | Useful for success streams, but not a universal raw-error path: `makeRequest` reads non-success `response.text()` before resolving that response promise. |
+| Error body allocation | The tagged client's non-success branch buffers error text without VibeEasy's byte ceiling | A returned APIError is too late to enforce the existing 64 KiB D1 / 256 KiB publication control-response bounds. A custom bounded fetch wrapper would still be required; Content-Length alone would not fix absent/false headers. |
+| Deadline/cancellation | Client timeout wraps fetch and clears its timer after fetch returns; body parsing is separate | Carry VibeEasy's original AbortSignal/deadline through body read and cleanup. An SDK timeout is not command/provider settlement or a body-consumption deadline. |
+| Redirects and credentials | Client supports fetch options and explicit credentials, but also accepts ambient defaults | A possible future adoption must fix origin, use manual redirects, scope D1/account/WfP/asset JWTs separately, and disable incidental logging/ambient credentials. No account token goes into guest code. |
+| Multipart script upload | Generated params contain `metadata: object` and `files: Uploadable[]`; [upload helpers](https://github.com/cloudflare/cloudflare-typescript/blob/v7.3.0/src/internal/uploads.ts) recursively emit object bracket keys and array `[]` fields | With ordinary typed input this produces metadata subfields / `files[]`, rather than the current JSON `metadata` part and a form field named for each module path. It is not wire-equivalent. Do not cast unsupported dynamic fields, patch internals or retain a second multipart implementation merely to claim SDK adoption. |
+| Asset upload | [Upload API](https://github.com/cloudflare/cloudflare-typescript/blob/v7.3.0/src/resources/workers/assets/upload.ts) exposes base64 string-valued form fields | Verify MIME/filename/byte parity and short-lived JWT use before any later adoption. Endpoint presence alone is not upload-contract proof. |
+| Error evidence and bundle/runtime | SDK errors/types and Worker support do not prove VibeEasy's redaction, bounded cause graph, supported compiler/bundle or request lifetime | A later candidate needs exact-version local Worker and existing provider acceptance. No such compatibility result is claimed here. |
+
+## Why configuration alone is insufficient
+
+Disabling retries and supplying redirect/logging/credential settings are straightforward supported changes. The blockers are the response-consumption boundary and non-equivalent generated multipart construction. Keeping the current bounded reader behind a custom SDK fetch adapter and keeping manual upload bodies would replace little authoritative code while adding another client layer.
+
+Most of the publisher verifies VibeEasy's exact deployment identity, source-derived database/auth bindings and returned module bytes. Those checks remain required with any HTTP library. D1's list cap and exact-name ambiguity handling also remain domain policy. Neither fewer endpoint strings nor an imported SDK constitutes simplification.
+
+## Handoff
+
+Keep current adapters and their real failure assertions; consolidate equivalent bounded byte mechanics only through task 518. Tasks 539–542 make the separate JSON-RPC, image validation and UUID substitutions. They do not install the Cloudflare API SDK. Current architecture records this retained boundary; task-authoring and dependency research now require a supported-capability decision before new manual patterns.
+
+Reconsider SDK adoption only when an exact supported release can remove the wrappers above while retaining bounds, wire identity, cancellation, diagnostics and effect ownership. Re-evaluate only changed facts. No fork, private API, unsafe cast, broad provider framework, automatic mutation retry or incidental package/runtime upgrade is authorized by this review.

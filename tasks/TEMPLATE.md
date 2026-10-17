@@ -28,6 +28,7 @@ Keep one reviewable outcome, normally 1–3 coupled boundaries and at most three
 
 - Current authoritative entry → service → state/provider owner: {{TASK_PATHS_AND_EXPORTS}}
 - Existing pattern to reuse: {{TASK_CURRENT_PATTERN}}
+- Built-ins and already-declared dependencies inspected: {{TASK_EXISTING_CAPABILITY_PATHS_PINS_AND_SUPPORTED_APIS_OR_NOT_APPLICABLE}}
 - Relevant authoritative docs and why: {{TASK_RELEVANT_LINKS}}
 - Completed/in-flight work to preserve: {{TASK_PROTECTED_TASKS}}
 
@@ -46,9 +47,12 @@ State task-specific answers, not a copied repository-wide checklist:
 | Trust and bounds | {{TASK_AUTHORIZATION_UNTRUSTED_DATA_LIMITS_CLEANUP}} |
 | Contracts / UI / configuration | {{TASK_APPLICABLE_RULE_OWNER_PROOF}} |
 | External mechanism | {{TASK_PIN_OFFICIAL_SOURCE_CONSEQUENCE_OR_NOT_APPLICABLE}} |
+| Dependency / reuse decision | {{TASK_REUSE_ADOPT_OR_CUSTOM_COMPATIBILITY_REASON_REMOVAL_AND_PROOF_OR_NOT_APPLICABLE}} |
 | Runtime / checked source | {{TASK_EXECUTION_ENTRY_COMPILER_PROGRAM_AND_APPLICABLE_SOURCE_POLICY_OR_NOT_APPLICABLE}} |
 
 Delete inapplicable rows. Use the [engineering applicability guide](../docs/task-authoring.md#applicable-engineering-contracts); do not create code/tests merely to fill a row. Separate product invariants from suggested mechanisms.
+
+Before introducing or copying a manual standard mechanism, apply the [dependency and reuse decision](../docs/external-dependency-research.md#dependency-and-reuse-decision). Check built-ins and existing declared package/image dependencies first. Record the supported API selected, or the concrete incompatibility requiring custom code, with runtime/wire/bounds/failure compatibility and what is removed. Dependency presence or TypeScript types alone do not prove suitability. Keep small domain helpers proportional; this is not an additional approval step.
 
 **Implementation choices delegated to the agent:** {{TASK_ROUTINE_CHOICES_WITHIN_THE_LOCKED_CONTRACT}}
 
@@ -134,6 +138,7 @@ Keep evidence concise and reproducible, not a transcript. Fill this during execu
 - Decisions: resolved choices, evidence, applicable config/trust/race rules and material deviations.
 - Design review: actual caller/owner and runtime/compiler map; changed validation, failure and cleanup branches; removed duplication; concrete proof and resolved deviations.
 - Research: exact pin / official source / consequence, or why inapplicable.
+- Dependency/reuse: built-ins and installed APIs checked; selected mechanism or concrete custom-code exception; actual duplicate mechanics/types removed; compatibility proof.
 - Verification: command / discovered cases / candidate / result; separate named external obligations.
 - Closeout: validation inputs unchanged or exact invalidation reason; metadata checks; reason for any additional full run.
 - Removal and docs: deleted owners, retained assertions, updated contracts.
@@ -142,4 +147,5 @@ Keep evidence concise and reproducible, not a transcript. Fill this during execu
 - Continuation if blocked: completed ACs, remaining work, first failure, revision, owned running resources and next action.
 - Delivery: final report supplies commit SHA, target and verified remote result; no extra commit solely to embed its own SHA.
 - Follow-ups: optional independent improvements only; none required for this task's correctness.
+
 
