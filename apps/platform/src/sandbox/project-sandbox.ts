@@ -16,6 +16,7 @@ import {
 } from "@vibeeasy/contracts";
 import { z } from "zod";
 import { boundedSnapshotStream } from "../development-db-snapshots/stream.js";
+import type { SourceManifest } from "../development-source/manifest.js";
 import {
   type SourceBackupRecord,
   SourceBackupRecordSchema,
@@ -80,6 +81,13 @@ import {
   SourceBackupReceipts,
   SourceCaptureRejected,
 } from "./source-backups.js";
+import {
+  captureSourceFiles,
+  inspectSourceCapture,
+  openCapturedFile,
+  releaseSourceCapture,
+  type StagedSourceCapture,
+} from "./source-capture.js";
 import {
   type CheckpointCoverage,
   type ContinuityPosition,
@@ -775,6 +783,12 @@ export class ProjectSandbox extends DurableObject<Env> {
     } catch (error) {
       enrichError(error, { phase: `native.observation.${operation}` });
       if (nativeAdmissions.getStore()) throw error;
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "source_capture_busy"
+      )
+        throw error;
       throw captureNativeOrigin(
         error,
         this.env,
@@ -788,6 +802,106 @@ export class ProjectSandbox extends DurableObject<Env> {
     return this.observeNative("inspectGeneration", async () => {
       if (!this.container.running || this.destroying) return null;
       return this.physicalGeneration(deadlineMs);
+    });
+  }
+
+  /** Passive, generation-bound source lane. It never starts compute or claims mutation. */
+  async captureSourceFiles(
+    attempt: string,
+    expectedGeneration: string,
+    deadlineMs: number,
+    baseline: SourceManifest | null = null,
+  ): Promise<StagedSourceCapture | null> {
+    return this.observeNative("captureSourceFiles", async () => {
+      if (
+        !this.container.running ||
+        this.destroying ||
+        this.retirementUncertain
+      )
+        return null;
+      const generation = await this.physicalGeneration(deadlineMs);
+      if (generation !== expectedGeneration)
+        throw new Error("Native source capture generation changed");
+      const capture = await captureSourceFiles(
+        this.container,
+        attempt,
+        generation,
+        deadlineMs,
+        baseline,
+        getQuotaPolicy(this.env).workspace,
+      );
+      if (
+        !this.container.running ||
+        generation !== (await this.physicalGeneration(deadlineMs))
+      )
+        throw new Error("Native source capture generation changed");
+      return capture;
+    });
+  }
+
+  async inspectSourceCapture(
+    attempt: string,
+    generation: string,
+    deadlineMs: number,
+  ) {
+    return this.observeNative("inspectSourceCapture", async () => {
+      if (
+        !this.container.running ||
+        generation !== (await this.physicalGeneration(deadlineMs))
+      )
+        throw new Error("Native source capture generation changed");
+      return inspectSourceCapture(
+        this.container,
+        attempt,
+        generation,
+        deadlineMs,
+        getQuotaPolicy(this.env).workspace,
+      );
+    });
+  }
+
+  async openCapturedFile(
+    capture: StagedSourceCapture,
+    index: number,
+    deadlineMs: number,
+  ) {
+    return this.observeNative("openCapturedFile", async () => {
+      if (
+        !this.container.running ||
+        capture.generation !== (await this.physicalGeneration(deadlineMs))
+      )
+        throw new Error("Native source capture generation changed");
+      const bytes = await openCapturedFile(
+        this.container,
+        capture,
+        index,
+        deadlineMs,
+        getQuotaPolicy(this.env).workspace,
+      );
+      if (capture.generation !== (await this.physicalGeneration(deadlineMs)))
+        throw new Error("Native source capture generation changed");
+      return bytes;
+    });
+  }
+
+  async releaseSourceCapture(
+    attempt: string,
+    generation: string,
+    deadlineMs: number,
+  ) {
+    return this.observeNative("releaseSourceCapture", async () => {
+      if (
+        !this.container.running ||
+        generation !== (await this.physicalGeneration(deadlineMs))
+      )
+        throw new Error("Native source capture generation changed");
+      await releaseSourceCapture(
+        this.container,
+        attempt,
+        generation,
+        deadlineMs,
+        getQuotaPolicy(this.env).workspace,
+      );
     });
   }
 

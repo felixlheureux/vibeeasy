@@ -75,6 +75,10 @@ export function getProjectSandbox(env: Env, projectId: string) {
           "inspectRole",
           "inspectCommand",
           "roleLogs",
+          "captureSourceFiles",
+          "inspectSourceCapture",
+          "openCapturedFile",
+          "releaseSourceCapture",
         ].includes(String(property))
       )
         return (...args: unknown[]) =>

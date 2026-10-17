@@ -243,6 +243,8 @@ reuse this compressed-byte policy and separately bound expansion and retained
 output. Capture/restore limits are unaffected. No environment flag or read timeout
 was introduced.
 
+`QuotaPolicy.workspace.maxStagedSourceCaptures` caps retained native capture attempts per physical generation at two. Each attempt uses the existing 4,096-file, 8 MiB/file and 32 MiB expanded-source ceilings; the capture helper serializes staging admission and rejects a third retained attempt. This is a disk allocation, not an environment knob or a source revision retention policy.
+
 Do not use beta/release-stage names for durable safety concepts.
 
 Preferred:

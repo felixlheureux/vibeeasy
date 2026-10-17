@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [472](472-source-revision-format-and-policy.md)
 **Open questions:** none
@@ -106,12 +106,12 @@ Choose small helper names/file splits and repository-consistent test placement. 
 
 ## Behavior and acceptance
 
-- [ ] AC1: An attempt-owned staged capture remains immutable after live edits, runs alongside foreground execution through the read-only lane, and rejects detected instability without claiming an atomic shell snapshot. Every locked decision and named milestone remains required.
-- [ ] AC2: Milestone 2's concrete deliverable (expose the narrow capture capability) is implemented through the canonical owners and proven.
-- [ ] AC3: Milestone 3's concrete deliverable (prove races and owned cleanup) is implemented through the canonical owners and proven.
-- [ ] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
-- [ ] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
-- [ ] AC6: Required focused/final checks and documentation are current, with exact commands, remaining external limitations and owned cleanup reported.
+- [x] AC1: An attempt-owned staged capture remains immutable after live edits, runs alongside foreground execution through the read-only lane, and rejects detected instability without claiming an atomic shell snapshot. Every locked decision and named milestone remains required.
+- [x] AC2: Milestone 2's concrete deliverable (expose the narrow capture capability) is implemented through the canonical owners and proven.
+- [x] AC3: Milestone 3's concrete deliverable (prove races and owned cleanup) is implemented through the canonical owners and proven.
+- [x] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
+- [x] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
+- [x] AC6: Required focused/final checks and documentation are current, with exact commands, remaining external limitations and owned cleanup reported.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -153,6 +153,10 @@ Delete obsolete owned paths and instructions completely; map retained assertions
 
 ## Verification
 
+```runner-validation
+{"checks":["complete"]}
+```
+
 Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
 
 ### Tests / verification ladder
@@ -180,4 +184,15 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+
+### Completed local evidence — 2026-10-17
+
+- Branch/base/upstream: `main` at `ea00e59880dff595d3dcc049443d148acd6a45a5`, tracking `origin/main` (`git@github.com:vibeeasy/platform.git`). Initial index, worktree and untracked set were clean. The head was completed predecessor 472; no unrelated changes or owned processes were present.
+- AC1 and milestone 1: `sandbox-native/source-capture.mts` iterates a bounded complete inventory without Git, pins directory FDs, rejects symlinks/special files, hashes all eligible files, and retains only files changed from the optional validated prior manifest. Receipts include the complete manifest and staged indices. The helper checks per-file identity/time before and after copying and revalidates the inventory. Its protected generation/attempt staging survives live edits. The final native suite on image `sha256:5a2a376783ae045bc1f9c0ae60a55dcbf6108f59a4da9771fbd587250ad710b2` passed 14/14, including changed, unchanged, deleted, binary, empty, executable, Git assume-unchanged and same-size/restored-mtime files, concurrent overwrite/rename, long command, symlink and root-race cases. This is a complete stable byte capture, not a claim of an atomic application transaction.
+- AC2 and milestone 2: `ProjectSandbox` exposes passive capture, inspect, open and release on an already-running physical generation; the IDE runtime adapter carries the same narrow operations. UUID attempt/generation and derived stage indexes are the only native selectors. Installed `@cloudflare/sandbox@1.0.0` types and implementation under `node_modules/.pnpm/@cloudflare+sandbox@1.0.0/node_modules/@cloudflare/sandbox/dist/` establish `Files.readFile` streaming `Response` and native `exec` stdin/output behavior; the image uses Node 24.21.0. The adapter bounds native output, validates the canonical manifest/receipt and rehashes staged bytes after bounded Files reading. `tsc --noEmit` and runtime-tooling `tsc --noEmit -p tsconfig.runtime-tooling.json` passed.
+- Dependency/reuse decision: the Worker reuses declared Zod and the existing canonical source manifest, native exec/deadline and Files capabilities. The pinned image has Node filesystem/crypto built-ins and the Cloudflare shim; it does not install an image-owned Zod package at the helper path, and customer `node_modules` cannot serve trusted helper code. The small image helper therefore retains bounded JSON receipt/baseline parsing while Worker Zod/canonical validation checks its untrusted output. Node `opendirSync`, `O_NOFOLLOW`, `flock`, and SHA-256 cover the runtime operations without another dependency. This does not add a second orchestration owner. Later task 540 owns broader native input-schema consolidation, not this capture's acceptance.
+- AC3 and failure rows: the native suite passed simultaneous foreground command/capture, unstable overwrite/rename refusal or complete capture, symlink swap refusal, process-owned lock contention/release, bounded retained attempts and native receipt bytes, exact inspect after DO eviction, physical generation loss, staged tamper rejection and exact owned release. Busy conditions surface `source_capture_busy`; an absent/lost result is inspected by exact attempt and generation. Cancellation uses the existing native deadline; no Project-wide command lease or arbitrary command stop was added. Fixture cleanup reported 29 owned creations and zero residue. No attempt was published to R2, so the prior remote revision remains untouched by this task.
+- AC4/AC5: [parent 471](471-background-source-autosave-plan.md#implementation-handoff-and-acceptance-ledger) names each local case and external owner. QuotaPolicy owns the two-attempt staging cap and existing source ceilings; documentation owners were reconciled. `source_capture_busy` remains an expected denial, while other native failures preserve phase, exit code and cause through the RPC proxy. Existing DirectoryBackup callers and assertions remain because their replacement belongs to later children; no assertion was removed. Actual diff review found one ProjectSandbox owner, no provider type in public resources, no source mutation during capture, no credentials in helper input and no network operation inside the capture lane.
+- AC6: focused native selector passed 14/14 with zero fixture residue; config package tests passed 38/38; platform source/runtime-tooling TypeScript checks passed. `corepack pnpm check --summarize` passed 40/40 on the final candidate. `docs:check`, queue regeneration/check and `git diff --check` passed. The complete gate's required source inputs were stable after its run; later evidence/queue edits did not change them. Local-only proof is reported here: CI is `workflow_dispatch`, and hosted source upload/publication/recovery remain assigned to 474–490, with integrated hosted acceptance at 490. No cloud, provider fixture, deployment or production mutation ran.
+- Debugging: the first sandboxed complete gate was blocked by VM sandbox process/network-interface permissions; the unsandboxed gate exposed a Web Crypto `BufferSource` type mismatch, then an exact config-default assertion, both corrected. A native test exposed an obsolete adapter argument order, then a real manifest-versus-receipt bound regression; both corrected and rerun. No timeout was increased. Owned test probes/logs were removed after verification. Open questions: none.
 

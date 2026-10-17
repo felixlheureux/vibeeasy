@@ -4,6 +4,7 @@ import {
   parseProjectId,
   VerificationImagePathSchema,
 } from "@vibeeasy/contracts";
+import type { SourceManifest } from "../development-source/manifest.js";
 import type { SourceBackupRecord } from "../development-source-backups/record.js";
 import type { Env } from "../env.js";
 import { getRuntimeConfig } from "../env.js";
@@ -39,6 +40,7 @@ import {
   type ProjectSandboxStub,
   waitForProjectCommand,
 } from "./runtime.js";
+import type { StagedSourceCapture } from "./source-capture.js";
 import { verificationImage } from "./verification-image.js";
 import { type EnsurePhase, WorkspaceManager } from "./workspace.js";
 
@@ -113,6 +115,57 @@ export class CloudflareWorkspaceRuntime
 
   private sandbox(projectId: string) {
     return this.sandboxForProject(this.env, projectId);
+  }
+
+  /** Source-only read lane: the caller records the server-issued attempt before capture. */
+  async captureSourceFiles(
+    projectId: string,
+    attempt: string,
+    generation: string,
+    deadlineMs: number,
+    baseline: SourceManifest | null = null,
+  ) {
+    return this.sandbox(projectId).captureSourceFiles(
+      attempt,
+      generation,
+      deadlineMs,
+      baseline,
+    );
+  }
+
+  inspectStagedSource(
+    projectId: string,
+    attempt: string,
+    generation: string,
+    deadlineMs: number,
+  ) {
+    return this.sandbox(projectId).inspectSourceCapture(
+      attempt,
+      generation,
+      deadlineMs,
+    );
+  }
+
+  openStagedSourceFile(
+    projectId: string,
+    capture: StagedSourceCapture,
+    index: number,
+    deadlineMs: number,
+  ) {
+    return this.sandbox(projectId).openCapturedFile(capture, index, deadlineMs);
+  }
+
+  releaseStagedSource(
+    projectId: string,
+    attempt: string,
+    generation: string,
+    deadlineMs: number,
+  ) {
+    return this.sandbox(projectId).releaseSourceCapture(
+      attempt,
+      generation,
+      deadlineMs,
+    );
   }
 
   inspectSourceCapture(projectId: string, operationId: string) {

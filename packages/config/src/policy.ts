@@ -18,6 +18,7 @@ export const QuotaPolicySchema = z.object({
     maxSourceArchiveEntries: positive,
     maxSourceArchivePathBytes: positive,
     maxSourceManifestBytes: positive,
+    maxStagedSourceCaptures: positive,
     maxOutputBytes: positive,
     maxOutputLines: positive,
   }),
@@ -166,6 +167,7 @@ export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
   }),
   workspace: Object.freeze({
     ...sourceArchivePolicy,
+    maxStagedSourceCaptures: 2,
     maxOutputBytes: 1024 * 1024,
     maxOutputLines: 2_000,
   }),
