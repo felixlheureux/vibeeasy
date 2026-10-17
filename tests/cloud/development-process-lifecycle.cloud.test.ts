@@ -25,8 +25,8 @@ function field(result: Record<string, unknown>, key: string): string {
 // This proves exit/PID-reuse decisions, not the frequency of real kernel races.
 const identityRaceScript = `
 import assert from 'node:assert/strict';
-import { supervisorAlive } from '/opt/vibeeasy-runtime/process-identity.mjs';
-const script = '/opt/vibeeasy-runtime/process-supervisor.mjs';
+import { supervisorAlive } from '/opt/vibeeasy-runtime/process-identity.mts';
+const script = '/opt/vibeeasy-runtime/process-supervisor.mts';
 const record = { supervisorPid: 41, supervisorBirth: '100', token: 'owned', generation: 'generation', role: 'dev' };
 const live = { birth: '100', state: 'S' };
 const args = 'node\\0' + script + '\\0role-run\\0' + JSON.stringify(record) + '\\0';
@@ -62,7 +62,7 @@ for (const [pid, birth] of [[record.pid, record.birth], [record.supervisorPid, r
 const args = fs.readFileSync('/proc/' + record.supervisorPid + '/cmdline', 'utf8').split('\\0');
 const [script, mode, encoded] = args.slice(-4, -1);
 const launch = JSON.parse(encoded);
-if (script !== '/opt/vibeeasy-runtime/process-supervisor.mjs' || mode !== 'role-run' || launch.token !== record.token || launch.generation !== generation || launch.role !== '${role}') throw Error('owned supervisor mismatch');
+if (script !== '/opt/vibeeasy-runtime/process-supervisor.mts' || mode !== 'role-run' || launch.token !== record.token || launch.generation !== generation || launch.role !== '${role}') throw Error('owned supervisor mismatch');
 ${terminate ? "process.kill(record.pid, 'SIGTERM');" : ""}
 console.log(JSON.stringify({ token: record.token, generation }));`;
 

@@ -12,8 +12,8 @@ export const LOCAL_D1_PERSIST_PATH = "/workspace/.vibeeasy/d1";
 export const VERIFICATION_DIR = "/workspace/.vibeeasy/verification";
 export const PLAYWRIGHT_MODULE =
   "/opt/vibeeasy-playwright/node_modules/playwright/index.mjs";
-export const SUPERVISOR = "/opt/vibeeasy-runtime/process-supervisor.mjs";
-export const FILE_PIN = "/opt/vibeeasy-runtime/file-pin.mjs";
+export const SUPERVISOR = "/opt/vibeeasy-runtime/process-supervisor.mts";
+export const FILE_PIN = "/opt/vibeeasy-runtime/file-pin.mts";
 // Cleanup is part of the caller's original deadline, never an extra budget.
 export const GROUP_CLEANUP_MS = 10_000;
 export function executionEnvironment(extra: Record<string, string> = {}) {

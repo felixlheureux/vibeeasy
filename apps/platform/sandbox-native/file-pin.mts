@@ -2,14 +2,18 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { GUEST_GID, GUEST_UID } from "./guest-identity.mjs";
+import { GUEST_GID, GUEST_UID } from "./guest-identity.mts";
+import { errorCode } from "./native-types.mts";
 
 const [mode, relative, deadline, token, maxBytes] = process.argv.slice(2);
 const PROJECT_DIR = "/workspace/project";
 const flags =
   fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW;
-let parent, file, temporary, inode, original;
-const fingerprint = (stat) =>
+let parent: number | undefined, file: number | undefined;
+let temporary: string | undefined,
+  inode: number | undefined,
+  original: string | undefined;
+const fingerprint = (stat: import("node:fs").BigIntStats) =>
   `${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.nlink}`;
 function finish() {
   if (temporary && parent !== undefined) {
@@ -17,7 +21,7 @@ function finish() {
       const path = `/proc/self/fd/${parent}/${temporary}`;
       if (fs.lstatSync(path).ino === inode) fs.unlinkSync(path);
     } catch (error) {
-      if (error.code !== "ENOENT") process.exitCode = 70;
+      if (errorCode(error) !== "ENOENT") process.exitCode = 70;
     }
   }
   if (mode === "verification" && file !== undefined && original !== undefined) {
@@ -28,6 +32,8 @@ function finish() {
   if (parent !== undefined) fs.closeSync(parent);
 }
 try {
+  if (relative === undefined || deadline === undefined || token === undefined)
+    throw Error("invalid_input");
   const parts = relative.split("/");
   if (
     !parts.length ||
@@ -54,7 +60,7 @@ try {
       try {
         fs.mkdirSync(path);
       } catch (error) {
-        if (error.code !== "EEXIST") throw error;
+        if (errorCode(error) !== "EEXIST") throw error;
       }
     }
     const next = fs.openSync(path, flags);
@@ -63,6 +69,7 @@ try {
     parent = next;
   }
   if (mode === "write") fs.fchownSync(parent, GUEST_UID, GUEST_GID);
+  if (!name) throw Error("invalid_path");
   const destination = `/proc/self/fd/${parent}/${name}`;
   if (mode === "read" || mode === "verification") {
     file = fs.openSync(
@@ -76,7 +83,7 @@ try {
         stat.nlink !== 1n ||
         !Number.isSafeInteger(Number(maxBytes)) ||
         Number(maxBytes) < 1 ||
-        stat.size > BigInt(maxBytes)
+        stat.size > BigInt(maxBytes ?? "0")
       )
         throw Error("invalid_image_file");
       original = fingerprint(stat);
@@ -85,7 +92,7 @@ try {
     try {
       if (fs.lstatSync(destination).isSymbolicLink()) throw Error("symlink");
     } catch (error) {
-      if (error.code !== "ENOENT") throw error;
+      if (errorCode(error) !== "ENOENT") throw error;
     }
     temporary = `.vibeeasy-write-${crypto.randomUUID()}`;
     file = fs.openSync(`/proc/self/fd/${parent}/${temporary}`, "wx", 0o644);
@@ -122,9 +129,9 @@ try {
 } catch (error) {
   process.stdout.write(
     JSON.stringify({
-      error: error.code === "ENOENT" ? "ENOENT" : "file_pin_failed",
+      error: errorCode(error) === "ENOENT" ? "ENOENT" : "file_pin_failed",
     }) + "\n",
   );
   finish();
-  process.exitCode = error.code === "ENOENT" && mode !== "write" ? 0 : 70;
+  process.exitCode = errorCode(error) === "ENOENT" && mode !== "write" ? 0 : 70;
 }

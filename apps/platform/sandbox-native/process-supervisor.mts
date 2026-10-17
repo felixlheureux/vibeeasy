@@ -11,31 +11,64 @@ import {
   launchGuest,
   prepareGuest,
   waitCommand,
-} from "./command-owner.mjs";
-import { supervisorAlive as observeSupervisor } from "./process-identity.mjs";
+} from "./command-owner.mts";
+import type {
+  NativeInput,
+  StreamKind,
+  SupervisorIdentity,
+} from "./native-types.mts";
+import {
+  errorCode,
+  errorMessage,
+  errorName,
+  integer,
+  nativeInput,
+  record,
+  string,
+} from "./native-types.mts";
+import { supervisorAlive as observeSupervisor } from "./process-identity.mts";
 
 const [mode, encoded] = process.argv.slice(2);
-let input =
-  mode === "foreground" || mode === "command-init" ? null : JSON.parse(encoded);
-if (input === null) {
-  const chunks = [];
-  let length = 0;
-  for await (const chunk of process.stdin) {
-    length += chunk.length;
-    if (length > 1_048_576) throw Error("command_input_too_large");
-    chunks.push(chunk);
+async function parseInput(): Promise<NativeInput> {
+  try {
+    let raw: unknown =
+      mode === "foreground" || mode === "command-init"
+        ? null
+        : JSON.parse(encoded ?? "");
+    if (raw === null) {
+      const chunks: Buffer[] = [];
+      let length = 0;
+      for await (const chunk of process.stdin) {
+        length += chunk.length;
+        if (length > 1_048_576) throw Error("command_input_too_large");
+        chunks.push(chunk);
+      }
+      raw = JSON.parse(Buffer.concat(chunks, length).toString("utf8"));
+    }
+    return nativeInput(mode, raw);
+  } catch (error) {
+    // JSON parse messages can include untrusted input, including credentials.
+    const safeCategory =
+      error instanceof Error &&
+      ["invalid_role", "invalid_mode", "command_input_too_large"].includes(
+        error.message,
+      )
+        ? `Error: ${error.message}`
+        : `native_input_invalid (${error instanceof SyntaxError ? "SYNTAX" : "VALIDATION"})`;
+    process.stderr.write(safeCategory);
+    process.exit(70);
   }
-  input = JSON.parse(Buffer.concat(chunks, length).toString("utf8"));
 }
+const input = await parseInput();
 // Only the managed child receives auth env. Finite launch helpers carry exactly
 // one derived key through private pipes, never argv, env or durable records.
-let authSecret;
+let authSecret: string | undefined;
 if (mode === "foreground" || mode === "command-init")
   authSecret = input.env?.BETTER_AUTH_SECRET;
 async function readAuthSecret() {
   if (!input.authSecretFromStdin) return;
   if (
-    !["start", "locked-start", "role-run"].includes(mode) ||
+    !["start", "locked-start", "role-run"].includes(mode ?? "") ||
     input.role !== "dev"
   )
     throw Error("invalid_auth_transfer");
@@ -49,8 +82,8 @@ async function readAuthSecret() {
   input.env = { ...input.env, BETTER_AUTH_SECRET: value };
 }
 const ROOT = "/workspace/.vibeeasy-runtime";
-function readTail(path, limit, onClip = () => {}) {
-  let fd;
+function readTail(path: string, limit: number, onClip = () => {}) {
+  let fd: number | undefined;
   try {
     fd = fs.openSync(
       path,
@@ -64,18 +97,21 @@ function readTail(path, limit, onClip = () => {}) {
     const read = fs.readSync(fd, bytes, 0, size, Math.max(0, info.size - size));
     return bytes.subarray(0, read);
   } catch (error) {
-    if (error.code === "ENOENT") return Buffer.alloc(0);
+    if (errorCode(error) === "ENOENT") return Buffer.alloc(0);
     throw error;
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
   }
 }
-async function boundedWait(promise, ms) {
-  let timer;
+async function boundedWait(
+  promise: Promise<boolean>,
+  ms: number,
+): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       promise,
-      new Promise((resolve) => {
+      new Promise<boolean>((resolve) => {
         timer = setTimeout(() => resolve(false), ms);
       }),
     ]);
@@ -83,21 +119,25 @@ async function boundedWait(promise, ms) {
     clearTimeout(timer);
   }
 }
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-function stat(pid) {
+const pause = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+function stat(
+  pid: number,
+): { state: string; group: number; birth: string } | null {
   try {
     const contents = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
     const fields = contents
       .slice(contents.lastIndexOf(")") + 1)
       .trim()
       .split(/\s+/);
+    if (!fields[0] || !fields[19]) throw Error("process_stat_invalid");
     return { state: fields[0], group: Number(fields[2]), birth: fields[19] };
   } catch (error) {
-    if (error.code === "ENOENT") return null;
+    if (errorCode(error) === "ENOENT") return null;
     throw error;
   }
 }
-function members(group) {
+function members(group: number) {
   return fs
     .readdirSync("/proc")
     .filter((name) => /^\d+$/.test(name))
@@ -105,11 +145,11 @@ function members(group) {
     .map((pid) => ({ pid, ...stat(pid) }))
     .filter((row) => row.group === group && row.state !== "Z");
 }
-function signal(group, name) {
+function signal(group: number, name: NodeJS.Signals) {
   try {
     process.kill(-group, name);
   } catch (error) {
-    if (error.code !== "ESRCH") throw error;
+    if (errorCode(error) !== "ESRCH") throw error;
   }
 }
 const rolePath = () => {
@@ -122,7 +162,7 @@ const rolePath = () => {
     throw Error("role_generation_changed");
   return `${ROOT}/${input.generation}/${input.role}`;
 };
-function readRecord(path) {
+function readRecord(path: string) {
   const fd = fs.openSync(
     path,
     fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK,
@@ -137,7 +177,7 @@ function readRecord(path) {
     fs.closeSync(fd);
   }
 }
-function supervisorAlive(record) {
+function supervisorAlive(record: SupervisorIdentity) {
   return observeSupervisor(
     record,
     stat,
@@ -145,7 +185,7 @@ function supervisorAlive(record) {
     fileURLToPath(import.meta.url),
   );
 }
-function identity(record) {
+function identity(record: SupervisorIdentity) {
   if (
     record.generation !== input.generation ||
     record.role !== input.role ||
@@ -156,13 +196,66 @@ function identity(record) {
   )
     throw Error("role_identity_unknown");
 }
-function inspect(dir) {
-  let record;
+interface RoleRecord extends SupervisorIdentity {
+  pid: number;
+  birth: string | null;
+  phase?: string;
+  argv: string[];
+  cwd: string;
+  runtimeIdentity?: string;
+}
+type RoleObservation =
+  | (RoleRecord & { state: "running" | "exited" })
+  | (SupervisorIdentity & { phase: string; state: "launching" | "failed" });
+function parseRoleIdentity(value: unknown): RoleRecord {
+  const item = record(value, "role_identity_unknown");
+  if (
+    !Array.isArray(item.argv) ||
+    !item.argv.every((arg: unknown) => typeof arg === "string")
+  )
+    throw Error("role_identity_unknown");
+  return {
+    token: string(item.token, "role_identity_unknown"),
+    generation: string(item.generation, "role_identity_unknown"),
+    role: string(item.role, "role_identity_unknown"),
+    supervisorPid: integer(item.supervisorPid, "role_identity_unknown"),
+    supervisorBirth: string(item.supervisorBirth, "role_identity_unknown"),
+    pid: integer(item.pid, "role_identity_unknown"),
+    birth:
+      item.birth === null ? null : string(item.birth, "role_identity_unknown"),
+    argv: item.argv as string[],
+    cwd: string(item.cwd, "role_identity_unknown"),
+    ...(typeof item.runtimeIdentity === "string"
+      ? { runtimeIdentity: item.runtimeIdentity }
+      : {}),
+  };
+}
+function parseLaunchIdentity(
+  value: unknown,
+): SupervisorIdentity & { phase: "launching" | "failed" } {
+  const item = record(value, "role_identity_unknown");
+  if (item.phase !== "launching" && item.phase !== "failed")
+    throw Error("role_identity_unknown");
+  return {
+    token: string(item.token, "role_identity_unknown"),
+    generation: string(item.generation, "role_identity_unknown"),
+    role: string(item.role, "role_identity_unknown"),
+    supervisorPid: integer(item.supervisorPid, "role_identity_unknown"),
+    supervisorBirth: string(item.supervisorBirth, "role_identity_unknown"),
+    phase: item.phase,
+  };
+}
+function inspect(dir: string): RoleObservation {
+  let observed: RoleRecord;
   try {
-    record = JSON.parse(readRecord(`${dir}/record.json`));
+    observed = parseRoleIdentity(
+      JSON.parse(readRecord(`${dir}/record.json`)) as unknown,
+    );
   } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-    const launch = JSON.parse(readRecord(`${dir}/launch.json`));
+    if (errorCode(error) !== "ENOENT") throw error;
+    const launch = parseLaunchIdentity(
+      JSON.parse(readRecord(`${dir}/launch.json`)) as unknown,
+    );
     identity(launch);
     if (supervisorAlive(launch)) return { ...launch, state: "launching" };
     // Only an explicit spawn error proves no child was ever admitted.
@@ -170,27 +263,32 @@ function inspect(dir) {
     throw Error("role_launch_unknown");
   }
   if (
-    record.generation !== input.generation ||
-    record.role !== input.role ||
-    !Number.isSafeInteger(record.pid) ||
-    record.pid <= 0 ||
-    (record.birth !== null && !/^\d+$/.test(record.birth)) ||
-    !Number.isSafeInteger(record.supervisorPid)
+    observed.generation !== input.generation ||
+    observed.role !== input.role ||
+    !Number.isSafeInteger(observed.pid) ||
+    observed.pid <= 0 ||
+    (observed.birth !== null && !/^\d+$/.test(observed.birth)) ||
+    !Number.isSafeInteger(observed.supervisorPid)
   )
     throw Error("role_identity_unknown");
-  identity(record);
-  const child = stat(record.pid);
-  if (child && child.birth !== record.birth)
+  identity(observed);
+  const child = stat(observed.pid);
+  if (child && child.birth !== observed.birth)
     throw Error("role_child_birth_unknown");
-  if (supervisorAlive(record)) return { ...record, state: "running" };
-  if (members(record.pid).length) throw Error("role_group_survived");
-  return { ...record, state: "exited" };
+  if (supervisorAlive(observed)) return { ...observed, state: "running" };
+  if (members(observed.pid).length) throw Error("role_group_survived");
+  return { ...observed, state: "exited" };
 }
-function emit(value) {
+function emit(value: unknown) {
   process.stdout.write(JSON.stringify(value));
 }
-async function supervise(config, dir) {
-  prepareGuest(config.preparationDeadlineMs ?? config.deadlineMs);
+async function supervise(
+  config: Omit<NativeInput, "deadlineMs"> & { deadlineMs: number | null },
+  dir: string,
+) {
+  if (config.preparationDeadlineMs === undefined)
+    throw Error("role_deadline_exhausted");
+  prepareGuest(config.preparationDeadlineMs);
   let retained = 0,
     truncated = false,
     timedOut = false,
@@ -198,13 +296,17 @@ async function supervise(config, dir) {
     streamError = false,
     exit = null,
     stop = false;
-  const chunks = { stdout: [], stderr: [] };
+  const chunks: Record<StreamKind, Buffer[]> = { stdout: [], stderr: [] };
   const launch = {
     token: config.token,
     generation: config.generation,
     role: config.role,
     supervisorPid: process.pid,
-    supervisorBirth: stat(process.pid).birth,
+    supervisorBirth:
+      stat(process.pid)?.birth ??
+      (() => {
+        throw Error("role_supervisor_stat_unknown");
+      })(),
     phase: "launching",
   };
   const saveLaunch = () => {
@@ -216,17 +318,17 @@ async function supervise(config, dir) {
   child.on("error", () => {
     childError = true;
   });
-  const closed = new Promise((resolve) =>
+  const closed = new Promise<boolean>((resolve) =>
     child.once("close", () => resolve(true)),
   );
-  const exited = new Promise((resolve) =>
+  const exited = new Promise<boolean>((resolve) =>
     child.once("exit", (code, sig) => {
       exit = code ?? (sig ? -1 : null);
-      resolve();
+      resolve(true);
     }),
   );
   const budget = config.maxOutputBytes;
-  function consume(kind, data) {
+  function consume(kind: StreamKind, data: Buffer) {
     if (dir) {
       // Each stream owns a rolling tail; the two files together never exceed budget.
       const limit = Math.floor(budget / 2);
@@ -254,11 +356,11 @@ async function supervise(config, dir) {
     ? Buffer.from(config.env.BETTER_AUTH_SECRET)
     : null;
   const pending = { stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
-  function redact(kind, data, final = false) {
+  function redact(kind: StreamKind, data: Buffer, final = false) {
     if (!key) return data;
     let bytes = Buffer.concat([pending[kind], data]);
     let offset = 0;
-    const safe = [];
+    const safe: Buffer[] = [];
     for (;;) {
       const match = bytes.indexOf(key, offset);
       if (match < 0) break;
@@ -285,26 +387,26 @@ async function supervise(config, dir) {
   child.stderr.on("error", () => {
     streamError = true;
   });
-  const drain = (kind, data) => {
+  const drain = (kind: StreamKind, data: Buffer) => {
     try {
       consume(kind, key ? redact(kind, data) : data);
     } catch {
       streamError = true;
       stop = true;
-      signal(child.pid, "SIGTERM");
+      if (child.pid !== undefined) signal(child.pid, "SIGTERM");
     }
   };
   child.stdout.on("data", (data) => drain("stdout", data));
   child.stderr.on("data", (data) => drain("stderr", data));
   if (key)
-    for (const kind of ["stdout", "stderr"])
+    for (const kind of ["stdout", "stderr"] as const)
       child[kind].on("end", () => {
         try {
           consume(kind, redact(kind, Buffer.alloc(0), true));
         } catch {
           streamError = true;
           stop = true;
-          signal(child.pid, "SIGTERM");
+          if (child.pid !== undefined) signal(child.pid, "SIGTERM");
         }
       });
   await new Promise((resolve) => {
@@ -320,14 +422,20 @@ async function supervise(config, dir) {
     } else emit({ kind: "not_started" });
     return;
   }
+  const pid = child.pid;
+  if (pid === undefined) throw Error("role_launch_unknown");
   const record = {
     token: config.token,
     generation: config.generation,
     role: config.role,
-    pid: child.pid,
-    birth: stat(child.pid)?.birth ?? null,
+    pid,
+    birth: stat(pid)?.birth ?? null,
     supervisorPid: process.pid,
-    supervisorBirth: stat(process.pid).birth,
+    supervisorBirth:
+      stat(process.pid)?.birth ??
+      (() => {
+        throw Error("role_supervisor_stat_unknown");
+      })(),
     argv: config.argv,
     cwd: config.cwd,
     ...(config.runtimeIdentity
@@ -340,14 +448,14 @@ async function supervise(config, dir) {
     // An IPC loss does not discard the owned child. The published record remains
     // inspectable while this supervisor settles the entire group.
     process.on("error", () => {});
-    if (process.connected)
+    if (process.connected && process.send)
       process.send(record, () => {
         if (process.connected) process.disconnect();
       });
   }
   const abort = () => {
     stop = true;
-    signal(child.pid, "SIGTERM");
+    signal(pid, "SIGTERM");
   };
   process.on("SIGTERM", abort);
   process.on("SIGINT", abort);
@@ -358,15 +466,15 @@ async function supervise(config, dir) {
       : config.deadlineMs - config.cleanupMs;
   while (exit === null && !stop && Date.now() < stopAt) await pause(10);
   timedOut = !stop && Date.now() >= stopAt;
-  if (members(child.pid).length) {
-    signal(child.pid, "SIGTERM");
+  if (members(pid).length) {
+    signal(pid, "SIGTERM");
     const grace = Date.now() + Math.floor(config.cleanupMs / 2);
-    while (members(child.pid).length && Date.now() < grace) await pause(10);
-    if (members(child.pid).length) signal(child.pid, "SIGKILL");
+    while (members(pid).length && Date.now() < grace) await pause(10);
+    if (members(pid).length) signal(pid, "SIGKILL");
     const killBy = Date.now() + Math.floor(config.cleanupMs / 2);
-    while (members(child.pid).length && Date.now() < killBy) await pause(10);
+    while (members(pid).length && Date.now() < killBy) await pause(10);
   }
-  const settled = members(child.pid).length === 0;
+  const settled = members(pid).length === 0;
   if (settled) await boundedWait(exited, 50);
   // Allow buffered final output to drain. Escaped descendants retaining pipes
   // are an unknown result; do not wait for them beyond the original budget.
@@ -425,11 +533,11 @@ try {
         process.execPath,
         fileURLToPath(import.meta.url),
         `locked-${mode}`,
-        encoded,
+        encoded ?? "",
       ],
-      { stdio: authSecret ? ["pipe", "inherit", "inherit"] : "inherit" },
+      { stdio: ["pipe", "inherit", "inherit"] },
     );
-    if (authSecret) lock.stdin.end(authSecret);
+    lock.stdin.end(authSecret ?? "");
     process.exitCode = await new Promise((resolve, reject) => {
       lock.once("error", reject);
       lock.once("exit", (code) => resolve(code ?? 70));
@@ -442,7 +550,7 @@ try {
     try {
       fs.linkSync(temp, path);
     } catch (error) {
-      if (error.code !== "EEXIST") throw error;
+      if (errorCode(error) !== "EEXIST") throw error;
     } finally {
       fs.unlinkSync(temp);
     }
@@ -472,7 +580,7 @@ try {
       try {
         fs.mkdirSync(dir);
       } catch (error) {
-        if (error.code !== "EEXIST") throw error;
+        if (errorCode(error) !== "EEXIST") throw error;
         let previous = inspect(dir);
         while (
           previous.state === "launching" &&
@@ -496,16 +604,16 @@ try {
         throw Error("role_deadline_exhausted");
       const child = spawn(
         process.execPath,
-        [fileURLToPath(import.meta.url), "role-run", encoded],
+        [fileURLToPath(import.meta.url), "role-run", encoded ?? ""],
         {
           cwd: "/workspace",
           env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
           detached: true,
-          stdio: [authSecret ? "pipe" : "ignore", "ignore", "ignore", "ipc"],
+          stdio: ["pipe", "ignore", "ignore", "ipc"],
         },
       );
-      if (authSecret) child.stdin.end(authSecret);
-      await new Promise((resolve, reject) => {
+      child.stdin?.end(authSecret ?? "");
+      await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(
           () => {
             child.unref();
@@ -514,13 +622,13 @@ try {
           },
           Math.max(0, input.deadlineMs - Date.now()),
         );
-        const fail = (error) => {
+        const fail = (error: unknown) => {
           clearTimeout(timer);
           reject(error);
         };
-        child.once("message", (record) => {
+        child.once("message", (message: unknown) => {
           clearTimeout(timer);
-          emit({ ...record, state: "running" });
+          emit({ ...parseRoleIdentity(message), state: "running" });
           if (child.connected) child.disconnect();
           child.unref();
           resolve();
@@ -550,7 +658,7 @@ try {
         try {
           process.kill(record.supervisorPid, "SIGTERM");
         } catch (error) {
-          if (error.code !== "ESRCH" || inspect(dir).state !== "exited")
+          if (errorCode(error) !== "ESRCH" || inspect(dir).state !== "exited")
             throw error;
         }
       }
@@ -585,7 +693,7 @@ try {
       )
         throw Error("role_logs_unavailable");
       let truncated = fs.existsSync(`${dir}/truncated`);
-      const read = (name) =>
+      const read = (name: string) =>
         readTail(`${dir}/${name}`, Math.floor(input.maxOutputBytes / 2), () => {
           truncated = true;
         }).toString("base64");
@@ -617,9 +725,13 @@ try {
   ]);
   // Keep native infrastructure reasons in the same bounded private stderr pipe.
   // Customer command streams still use their separate output allocation.
-  let reason = categories.has(error?.message)
-    ? `${error.message}${typeof error.code === "string" && /^[A-Z_]+$/.test(error.code) ? ` (${error.code})` : ""}`
-    : `${error?.name ?? "Error"}: ${error?.message ?? "supervision_failed"}${typeof error?.code === "string" ? ` (${error.code})` : ""}`;
+  const code = errorCode(error);
+  let reason =
+    error instanceof SyntaxError
+      ? "SyntaxError: record_invalid"
+      : categories.has(errorMessage(error))
+        ? `${errorMessage(error)}${code && /^[A-Z_]+$/.test(code) ? ` (${code})` : ""}`
+        : `${errorName(error)}: ${errorMessage(error)}${code ? ` (${code})` : ""}`;
   if (authSecret) reason = reason.split(authSecret).join("[REDACTED]");
   const bytes = Buffer.from(reason);
   if (bytes.length > 4096)

@@ -7,7 +7,7 @@
     "config:deploy": "node --import tsx scripts/wrangler-config.ts deploy",
     "types": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false",
     "types:check": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false --check",
-    "typecheck": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false --check && tsc --noEmit && tsc -p tsconfig.app-auth.json",
+    "typecheck": "node --import tsx scripts/wrangler-config.ts types && wrangler types --config wrangler.types.jsonc --strict-vars=false --check && tsc --noEmit && tsc -p tsconfig.app-auth.json && tsc -p tsconfig.runtime-tooling.json",
     "test": "node --import tsx ../../scripts/repository-tasks.ts test:lanes --filter=@vibeeasy/platform",
     "test:unit": "vitest run --config vitest.config.ts",
     "test:runtime": "corepack pnpm test:worker",

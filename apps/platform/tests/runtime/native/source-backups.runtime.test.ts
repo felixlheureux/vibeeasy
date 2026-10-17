@@ -869,7 +869,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
                 (error) => SandboxFileError.is(error) && error.code === "EXDEV",
               );
               const preserved = await container.exec(
-                ["test", "-f", "/opt/vibeeasy-runtime/process-supervisor.mjs"],
+                ["test", "-f", "/opt/vibeeasy-runtime/process-supervisor.mts"],
                 { stdout: "ignore", stderr: "ignore" },
               );
               expect(await preserved.exitCode).toBe(0);

@@ -55,7 +55,7 @@ RUN groupadd --gid 10001 vibeeasy \
     && find /pnpm/store -type d -exec chown 10001:10001 {} +
 
 COPY apps/platform/sandbox-native/ /opt/vibeeasy-runtime/
-RUN chmod -R go-w /opt/vibeeasy-runtime
+RUN chmod -R a+rX,go-w /opt/vibeeasy-runtime
 
 # Project root must be runtime-created: DirectoryBackup restore under local Docker
 # cannot atomically replace a directory from the image layer (EXDEV).

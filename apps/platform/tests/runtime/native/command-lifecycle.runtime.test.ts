@@ -187,7 +187,7 @@ it.each([2, 1])(
             .status,
         ).toBe("unavailable");
         expect(
-          (await stub.cancelCommand(executionId, cursor, Date.now() + 5000))
+          (await raw.cancelCommand(executionId, cursor, Date.now() + 5000))
             .status,
         ).toBe("unavailable");
       } finally {
@@ -200,7 +200,7 @@ it.each([2, 1])(
         (await raw.inspectCommand(executionId, cursor, Date.now() + 5000))
           .status,
       ).toBe("running");
-      const cancelled = await stub.cancelCommand(
+      const cancelled = await raw.cancelCommand(
         executionId,
         cursor,
         Date.now() + 12_000,
@@ -211,7 +211,7 @@ it.each([2, 1])(
       if (maxWaitingCommandInspections === 2)
         expect((await pending[1])?.status).toBe("terminal");
       await waitingCount(stub, 0);
-      const repeated = await stub.cancelCommand(
+      const repeated = await raw.cancelCommand(
         executionId,
         cursor,
         Date.now() + 5000,
@@ -233,7 +233,7 @@ it.each([2, 1])(
         execution_outcome: "completed",
       });
       expect(
-        (await stub.cancelCommand(executionId, cursor, Date.now() + 5000))
+        (await raw.cancelCommand(executionId, cursor, Date.now() + 5000))
           .commandStatus,
       ).toBe("cancelled");
     } finally {
@@ -286,7 +286,7 @@ it("retains a known nonzero exit and partial output when its spool quota fills, 
     });
     expect(first.stdout.length).toBeGreaterThan(0);
     expect(first.stdoutCursor + first.stderrCursor).toBeLessThanOrEqual(4096);
-    const repeated = await stub.cancelCommand(
+    const repeated = await rawNativeSandbox(stub).cancelCommand(
       executionId,
       cursor,
       Date.now() + 5000,

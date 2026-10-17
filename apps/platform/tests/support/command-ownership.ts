@@ -18,7 +18,7 @@ export const escapedWriterProof = String.raw`
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
-const supervisor = '/opt/vibeeasy-runtime/process-supervisor.mjs';
+const supervisor = '/opt/vibeeasy-runtime/process-supervisor.mts';
 const root = fs.mkdtempSync('/workspace/project/.ownership-proof-');
 const stat = pid => {
   try {

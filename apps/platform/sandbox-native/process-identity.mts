@@ -1,18 +1,27 @@
 /** A disappearing process is exited only after a fresh matching observation. */
-function identityFailure(category, cause) {
-  const error = new Error(category, { cause });
+
+import type { ProcessState, SupervisorIdentity } from "./native-types.mts";
+import { errorCode, errorName } from "./native-types.mts";
+
+function identityFailure(category: string, cause?: unknown) {
+  const error: Error & { code?: string } = new Error(category, { cause });
   if (cause) {
     const code =
-      typeof cause.code === "string" && /^[A-Z_]+$/.test(cause.code)
-        ? cause.code
-        : cause.name === "SyntaxError"
+      errorCode(cause) && /^[A-Z_]+$/.test(errorCode(cause) ?? "")
+        ? errorCode(cause)
+        : errorName(cause) === "SyntaxError"
           ? "SYNTAX"
           : "UNKNOWN";
-    error.code = code;
+    if (code !== undefined) error.code = code;
   }
   return error;
 }
-export function supervisorAlive(record, readStat, readCommandLine, scriptPath) {
+export function supervisorAlive(
+  record: SupervisorIdentity,
+  readStat: (pid: number) => ProcessState | null,
+  readCommandLine: (pid: number) => string,
+  scriptPath: string,
+): boolean {
   const observeStat = () => {
     try {
       return readStat(record.supervisorPid);
@@ -24,20 +33,23 @@ export function supervisorAlive(record, readStat, readCommandLine, scriptPath) {
   if (!current || current.state === "Z") return false;
   if (current.birth !== record.supervisorBirth)
     throw identityFailure("role_supervisor_birth_unknown");
-  let failure;
+  let failure: unknown;
   try {
     const args = readCommandLine(record.supervisorPid).split("\0");
     const [script, mode, encoded] = args.slice(-4, -1);
-    const config = JSON.parse(encoded);
+    const config: unknown = JSON.parse(encoded ?? "");
+    if (config === null || typeof config !== "object")
+      throw identityFailure("role_supervisor_command_unknown");
+    const launch = config as Record<string, unknown>;
     if (
       script !== scriptPath ||
       mode !== "role-run" ||
-      config.token !== record.token ||
-      config.generation !== record.generation ||
-      config.role !== record.role ||
+      launch.token !== record.token ||
+      launch.generation !== record.generation ||
+      launch.role !== record.role ||
       (record.argv &&
-        (JSON.stringify(config.argv) !== JSON.stringify(record.argv) ||
-          config.cwd !== record.cwd))
+        (JSON.stringify(launch.argv) !== JSON.stringify(record.argv) ||
+          launch.cwd !== record.cwd))
     )
       throw identityFailure("role_supervisor_command_unknown");
   } catch (error) {

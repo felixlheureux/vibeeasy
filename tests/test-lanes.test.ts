@@ -325,5 +325,8 @@ describe("test resource lane ownership", () => {
       read("apps/platform/package.json"),
     ).scripts;
     expect(platformScripts.typecheck).toContain("tsc --noEmit");
+    expect(platformScripts.typecheck).toContain(
+      "tsc -p tsconfig.runtime-tooling.json",
+    );
   });
 });

@@ -325,7 +325,7 @@ it("453 passive native identity failure retains origin and caller fallback witho
       const empty = await state.container.exec(
         [
           "node",
-          "/opt/vibeeasy-runtime/process-supervisor.mjs",
+          "/opt/vibeeasy-runtime/process-supervisor.mts",
           "logs",
           JSON.stringify({
             generation,
@@ -424,7 +424,7 @@ it("453 passive native identity failure retains origin and caller fallback witho
       const inspect = await state.container.exec(
         [
           "node",
-          "/opt/vibeeasy-runtime/process-supervisor.mjs",
+          "/opt/vibeeasy-runtime/process-supervisor.mts",
           "logs",
           JSON.stringify({ generation, role: "dev", maxOutputBytes: 1024 }),
         ],

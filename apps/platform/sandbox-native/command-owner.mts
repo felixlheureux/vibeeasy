@@ -3,15 +3,112 @@
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { GUEST_GID, GUEST_UID } from "./guest-identity.mjs";
+import { GUEST_GID, GUEST_UID } from "./guest-identity.mts";
+import type { CommandInput, GuestInput, StreamKind } from "./native-types.mts";
+import {
+  errorCode,
+  errorMessage,
+  integer,
+  record,
+  string,
+} from "./native-types.mts";
+
+interface Intent {
+  token: string;
+  generation: string;
+  projectId: string;
+  ownerToken: string;
+  effectId: string;
+  startedAt: number;
+}
+interface CommandRecord {
+  namespaceInode: number;
+  phase: string;
+}
+interface Terminal {
+  reason: "not_started" | "exited" | "timed_out" | "cancelled" | "unknown";
+  startedAt: number;
+  finishedAt: number;
+  exitCode: number | null;
+  signal: string | null;
+  truncated: boolean;
+  cause?: string;
+  streamError?: boolean;
+  pipesClosed?: boolean;
+}
+interface Observation {
+  activity: "unknown" | "active" | "settled";
+  phase: string;
+  terminal: Terminal | null;
+  receiptError?: string;
+}
+type Slice = {
+  bytes: string;
+  cursor: number;
+  missing?: boolean;
+  failure?: string;
+};
+type LaunchRecord =
+  | { kind: "launched" }
+  | { kind: "not_started"; cause: string };
+
+function readIntent(value: unknown): Intent {
+  const entry = record(value, "command_record_invalid");
+  return {
+    token: string(entry.token, "command_record_invalid"),
+    generation: string(entry.generation, "command_record_invalid"),
+    projectId: string(entry.projectId, "command_record_invalid"),
+    ownerToken: string(entry.ownerToken, "command_record_invalid"),
+    effectId: string(entry.effectId, "command_record_invalid"),
+    startedAt: integer(entry.startedAt, "command_record_invalid"),
+  };
+}
+function readCommandRecord(value: unknown): CommandRecord {
+  const entry = record(value, "command_record_invalid");
+  return {
+    namespaceInode: integer(entry.namespaceInode, "command_record_invalid"),
+    phase: string(entry.phase, "command_record_invalid"),
+  };
+}
+function readTerminal(value: unknown): Terminal {
+  const entry = record(value, "command_terminal_invalid");
+  if (
+    !["not_started", "exited", "timed_out", "cancelled", "unknown"].includes(
+      String(entry.reason),
+    ) ||
+    typeof entry.truncated !== "boolean" ||
+    !(entry.exitCode === null || Number.isSafeInteger(entry.exitCode)) ||
+    !(entry.signal === null || typeof entry.signal === "string") ||
+    (entry.reason === "not_started" && typeof entry.cause !== "string") ||
+    (entry.streamError !== undefined &&
+      typeof entry.streamError !== "boolean") ||
+    (entry.pipesClosed !== undefined && typeof entry.pipesClosed !== "boolean")
+  )
+    throw Error("command_terminal_invalid");
+  return {
+    reason: entry.reason as Terminal["reason"],
+    startedAt: integer(entry.startedAt, "command_terminal_invalid"),
+    finishedAt: integer(entry.finishedAt, "command_terminal_invalid"),
+    exitCode: entry.exitCode as number | null,
+    signal: entry.signal as string | null,
+    truncated: entry.truncated,
+    ...(typeof entry.cause === "string" ? { cause: entry.cause } : {}),
+    ...(typeof entry.streamError === "boolean"
+      ? { streamError: entry.streamError }
+      : {}),
+    ...(typeof entry.pipesClosed === "boolean"
+      ? { pipesClosed: entry.pipesClosed }
+      : {}),
+  };
+}
 
 const ROOT = "/run/vibeeasy-commands";
-const pause = () => new Promise((resolve) => setTimeout(resolve, 10));
-const validId = (value) =>
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
+const validId = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 
-function readFile(file, limit = 16384) {
-  let fd;
+function readFile(file: string, limit = 16384) {
+  let fd: number | undefined;
   try {
     fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
     const stat = fs.fstatSync(fd);
@@ -24,12 +121,15 @@ function readFile(file, limit = 16384) {
     if (fd !== undefined) fs.closeSync(fd);
   }
 }
-function publish(dir, name, value) {
+function publish(dir: string, name: string, value: object) {
   const temp = path.join(dir, `${name}-${process.pid}.tmp`);
   fs.writeFileSync(temp, JSON.stringify(value), { mode: 0o600, flag: "wx" });
   fs.renameSync(temp, path.join(dir, `${name}.json`));
 }
-function publishTerminal(dir, value) {
+function publishTerminal(
+  dir: string,
+  value: Partial<Terminal> & Pick<Terminal, "reason" | "truncated">,
+) {
   const temp = path.join(dir, `terminal-${process.pid}.tmp`);
   const intent = read(dir, "intent");
   fs.writeFileSync(
@@ -46,30 +146,48 @@ function publishTerminal(dir, value) {
   try {
     fs.linkSync(temp, path.join(dir, "terminal.json"));
   } catch (error) {
-    if (error.code !== "EEXIST") throw error;
+    if (errorCode(error) !== "EEXIST") throw error;
   } finally {
     fs.unlinkSync(temp);
   }
 }
-function read(dir, name) {
+function read(dir: string, name: "intent"): Intent | null;
+function read(dir: string, name: "record"): CommandRecord | null;
+function read(dir: string, name: "terminal"): Terminal | null;
+function read(
+  dir: string,
+  name: "intent" | "record" | "terminal",
+): Intent | CommandRecord | Terminal | null {
   try {
-    return JSON.parse(readFile(path.join(dir, `${name}.json`)).toString());
+    const value: unknown = JSON.parse(
+      readFile(path.join(dir, `${name}.json`)).toString(),
+    );
+    return name === "intent"
+      ? readIntent(value)
+      : name === "record"
+        ? readCommandRecord(value)
+        : readTerminal(value);
   } catch (error) {
-    if (error.code === "ENOENT") return null;
+    if (errorCode(error) === "ENOENT") return null;
     throw error;
   }
 }
-function outputFile(dir, name, limit) {
+function outputFile(dir: string, name: string, limit: number) {
   try {
     return readFile(path.join(dir, name), limit).toString("base64");
   } catch (error) {
-    if (error.code === "ENOENT") return "";
+    if (errorCode(error) === "ENOENT") return "";
     throw error;
   }
 }
-function outputSlice(dir, name, offset, limit) {
+function outputSlice(
+  dir: string,
+  name: string,
+  offset: number,
+  limit: number,
+): Slice {
   const file = path.join(dir, name);
-  let fd;
+  let fd: number | undefined;
   try {
     fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
     const info = fs.fstatSync(fd);
@@ -82,44 +200,39 @@ function outputSlice(dir, name, offset, limit) {
       cursor: offset + length,
     };
   } catch (error) {
-    if (error.code === "ENOENT" && offset === 0)
+    if (errorCode(error) === "ENOENT" && offset === 0)
       return { bytes: "", cursor: 0, missing: true };
     throw error;
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
   }
 }
-function observeTerminal(dir) {
+function observeTerminal(dir: string): {
+  terminal: Terminal | null;
+  receiptError?: string;
+} {
   try {
     const value = read(dir, "terminal");
     if (value === null) return { terminal: null };
-    if (
-      !["not_started", "exited", "timed_out", "cancelled", "unknown"].includes(
-        value.reason,
-      ) ||
-      !Number.isSafeInteger(value.startedAt) ||
-      !Number.isSafeInteger(value.finishedAt) ||
-      typeof value.truncated !== "boolean" ||
-      !(value.exitCode === null || Number.isSafeInteger(value.exitCode)) ||
-      !(value.signal === null || typeof value.signal === "string") ||
-      (value.reason === "not_started" && typeof value.cause !== "string")
-    )
-      throw Error("command_terminal_invalid");
     return { terminal: value };
   } catch (error) {
     if (
       !(error instanceof SyntaxError) &&
       !["command_record_invalid", "command_terminal_invalid"].includes(
-        error.message,
+        errorMessage(error),
       )
     )
       throw error;
     // Never consume malformed receipt bytes as outcome evidence. The protected
     // kernel view remains independently observable, including after init died.
-    return { terminal: null, receiptError: error.code ?? error.name };
+    return {
+      terminal: null,
+      receiptError:
+        errorCode(error) ?? (error instanceof Error ? error.name : "Error"),
+    };
   }
 }
-function command(argv, deadlineMs) {
+function command(argv: [string, ...string[]], deadlineMs?: number) {
   const result = spawnSync(argv[0], argv.slice(1), {
     env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
     maxBuffer: 4096,
@@ -129,19 +242,19 @@ function command(argv, deadlineMs) {
   if (result.error) throw result.error;
   if (result.status !== 0) throw Error(`command_control_failed:${argv[0]}`);
 }
-function decide(dir, decision) {
+function decide(dir: string, decision: string) {
   const temp = path.join(dir, `decision-${process.pid}`);
   fs.writeFileSync(temp, decision, { mode: 0o600, flag: "wx" });
   try {
     fs.linkSync(temp, path.join(dir, "decision"));
   } catch (error) {
-    if (error.code !== "EEXIST") throw error;
+    if (errorCode(error) !== "EEXIST") throw error;
   } finally {
     fs.unlinkSync(temp);
   }
   return readFile(path.join(dir, "decision"), 32).toString();
 }
-function ownerDir(config) {
+function ownerDir(config: CommandInput) {
   if (
     !validId(config.token) ||
     !validId(config.generation) ||
@@ -152,7 +265,7 @@ function ownerDir(config) {
     throw Error("command_identity_invalid");
   return `${ROOT}/${config.token}`;
 }
-function executableAbsent(config) {
+function executableAbsent(config: CommandInput) {
   const executable = config.argv[0];
   const candidates = executable.includes("/")
     ? [path.resolve(config.cwd, executable)]
@@ -163,7 +276,7 @@ function executableAbsent(config) {
   if (candidates.length > 64) return false;
   return candidates.every((candidate) => !fs.existsSync(candidate));
 }
-function guestEnvironment(env) {
+function guestEnvironment(env: Record<string, string>) {
   return {
     ...env,
     HOME: "/home/vibeeasy",
@@ -183,40 +296,44 @@ export function guestArgv() {
     "--no-new-privs",
     "--",
     process.execPath,
-    "/opt/vibeeasy-runtime/guest-launcher.mjs",
+    "/opt/vibeeasy-runtime/guest-launcher.mts",
   ];
 }
-export function guestInput(config) {
+export function guestInput(config: GuestInput) {
   return JSON.stringify({ ...config, env: guestEnvironment(config.env) });
 }
-export function launchGuest(config) {
+export function launchGuest(config: GuestInput) {
   const child = spawn("setpriv", guestArgv(), {
     cwd: "/workspace",
     env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
     detached: true,
     stdio: ["pipe", "pipe", "pipe", "pipe"],
   });
-  const launched = new Promise((resolve, reject) => {
+  const launched = new Promise<LaunchRecord>((resolve, reject) => {
     let bytes = Buffer.alloc(0);
     child.once("error", reject);
     child.stdin.once("error", reject);
-    child.stdio[3].on("error", reject);
-    child.stdio[3].on("data", (chunk) => {
+    child.stdio[3]?.on("error", reject);
+    child.stdio[3]?.on("data", (chunk: Buffer) => {
       if (bytes.length + chunk.length > 4096) {
         reject(Error("guest_launch_record_too_large"));
         return;
       }
       bytes = Buffer.concat([bytes, chunk]);
     });
-    child.stdio[3].once("end", () => {
+    child.stdio[3]?.once("end", () => {
       try {
-        const value = JSON.parse(bytes.toString("utf8"));
-        if (
-          value?.kind !== "launched" &&
-          !(value?.kind === "not_started" && typeof value.cause === "string")
+        const value = record(
+          JSON.parse(bytes.toString("utf8")) as unknown,
+          "guest_launch_record_invalid",
+        );
+        if (value.kind === "launched") resolve({ kind: "launched" });
+        else if (
+          value.kind === "not_started" &&
+          typeof value.cause === "string"
         )
-          throw Error("guest_launch_record_invalid");
-        resolve(value);
+          resolve({ kind: "not_started", cause: value.cause });
+        else throw Error("guest_launch_record_invalid");
       } catch (error) {
         reject(error);
       }
@@ -226,7 +343,7 @@ export function launchGuest(config) {
   child.stdin.end(guestInput(config));
   return { child, launched };
 }
-export function prepareGuest(deadlineMs) {
+export function prepareGuest(deadlineMs: number) {
   // Source is materialized by root-owned native file/backup helpers. GNU chown
   // operates on the exact image-owned roots and does not follow symlinks.
   for (const directory of [
@@ -249,7 +366,7 @@ export function prepareGuest(deadlineMs) {
       );
   }
 }
-function inspect(dir, identity) {
+function inspect(dir: string, identity: CommandInput): Observation {
   const intent = read(dir, "intent");
   if (
     intent?.token !== identity.token ||
@@ -305,7 +422,7 @@ function inspect(dir, identity) {
     ...terminal,
   };
 }
-function result(dir, config, observed) {
+function result(dir: string, config: CommandInput, observed: Observation) {
   const terminal = observed.terminal;
   if (!terminal)
     return {
@@ -348,12 +465,12 @@ function result(dir, config, observed) {
         : "unknown",
   };
 }
-function inspection(dir, config, observed) {
-  const slice = (name, cursor) => {
+function inspection(dir: string, config: CommandInput, observed: Observation) {
+  const slice = (name: string, cursor: number): Slice => {
     try {
       return outputSlice(dir, name, cursor, config.maxOutputBytes);
     } catch (error) {
-      return { bytes: "", cursor, failure: error.code ?? "invalid" };
+      return { bytes: "", cursor, failure: errorCode(error) ?? "invalid" };
     }
   };
   const stdout = slice("stdout", config.stdoutCursor ?? 0);
@@ -406,26 +523,28 @@ function inspection(dir, config, observed) {
     stderrCursor: stderr.cursor,
   };
 }
-export async function inspectCommand(config) {
+export async function inspectCommand(config: CommandInput) {
   const dir = ownerDir(config);
   const observed = inspect(dir, config);
   return inspection(dir, config, observed);
 }
-export async function waitCommand(config) {
+export async function waitCommand(config: CommandInput) {
   const dir = ownerDir(config);
+  const waitUntilMs = config.waitUntilMs ?? config.deadlineMs;
   for (;;) {
     const observed = inspect(dir, config);
     if (
       observed.terminal ||
       observed.activity === "settled" ||
-      Date.now() >= config.waitUntilMs
+      Date.now() >= waitUntilMs
     )
       return inspection(dir, config, observed);
     await pause();
   }
 }
-export async function cancelCommand(config) {
+export async function cancelCommand(config: CommandInput) {
   const dir = ownerDir(config);
+  const waitUntilMs = config.waitUntilMs ?? config.deadlineMs;
   let observed = inspect(dir, config);
   if (observed.terminal || observed.activity === "settled")
     return inspection(dir, config, observed);
@@ -437,7 +556,7 @@ export async function cancelCommand(config) {
     try {
       fs.linkSync(temp, path.join(dir, "cancel"));
     } catch (error) {
-      if (error.code !== "EEXIST") throw error;
+      if (errorCode(error) !== "EEXIST") throw error;
     } finally {
       fs.unlinkSync(temp);
     }
@@ -457,7 +576,7 @@ export async function cancelCommand(config) {
     if (signal.status !== 0 && !inspect(dir, config).terminal)
       throw Error("command_cancel_signal_unknown");
   }
-  while (Date.now() < config.waitUntilMs) {
+  while (Date.now() < waitUntilMs) {
     observed = inspect(dir, config);
     if (
       observed.activity === "settled" ||
@@ -468,16 +587,16 @@ export async function cancelCommand(config) {
   }
   return inspection(dir, config, observed);
 }
-export async function foreground(config) {
+export async function foreground(config: CommandInput) {
   const dir = ownerDir(config);
   fs.mkdirSync(ROOT, { recursive: true, mode: 0o700 });
   let created = false;
-  let launchPipe;
+  let launchPipe: import("node:stream").Readable | null | undefined;
   try {
     fs.mkdirSync(dir, { mode: 0o700 });
     created = true;
   } catch (error) {
-    if (error.code !== "EEXIST") throw error;
+    if (errorCode(error) !== "EEXIST") throw error;
   }
   if (created) {
     publish(dir, "intent", {
@@ -500,7 +619,7 @@ export async function foreground(config) {
         `--pid=${dir}/pid`,
         "--fork",
         process.execPath,
-        "/opt/vibeeasy-runtime/process-supervisor.mjs",
+        "/opt/vibeeasy-runtime/process-supervisor.mts",
         "command-init",
       ],
       {
@@ -520,7 +639,7 @@ export async function foreground(config) {
     child.once("error", (error) => {
       publishTerminal(dir, {
         reason: "not_started",
-        cause: error.code ?? error.message,
+        cause: errorCode(error) ?? error.message,
         finishedAt: Date.now(),
         truncated: false,
       });
@@ -537,7 +656,7 @@ export async function foreground(config) {
     // The pinned namespace and records survive a lost caller response.
     child.unref();
   }
-  let observed;
+  let observed: Observation;
   for (;;) {
     observed = inspect(dir, config);
     if (observed.activity === "settled") break;
@@ -567,18 +686,21 @@ export async function foreground(config) {
     : inspection(dir, config, observed);
 }
 
-export async function commandInit(config) {
+export async function commandInit(config: CommandInput) {
   const dir = ownerDir(config);
   if (process.pid !== 1) throw Error("command_init_not_pid_one");
   command(["mount", "-t", "proc", "proc", `${dir}/proc`]);
   const namespaceInode = fs.statSync("/proc/self/ns/pid").ino;
-  const phase = (value) =>
+  const phase = (value: string) =>
     publish(dir, "record", { phase: value, namespaceInode });
   phase("ready");
-  const finish = (terminal) => {
+  const finish = (
+    terminal: Partial<Terminal> & Pick<Terminal, "reason" | "truncated">,
+  ): never => {
+    const startedAt = read(dir, "intent")?.startedAt;
     publishTerminal(dir, {
       ...terminal,
-      startedAt: read(dir, "intent")?.startedAt,
+      ...(startedAt === undefined ? {} : { startedAt }),
       finishedAt: Date.now(),
     });
     process.exit(0);
@@ -615,10 +737,10 @@ export async function commandInit(config) {
     stderr: fs.openSync(path.join(dir, "stderr"), "wx", 0o600),
   };
   const { child, launched } = launchGuest(config);
-  let launchSignal = null;
+  const launchState: { value: LaunchRecord | null } = { value: null };
   void launched.then(
     (value) => {
-      launchSignal = value;
+      launchState.value = value;
     },
     () => {
       streamError = true;
@@ -629,7 +751,7 @@ export async function commandInit(config) {
     signal = null,
     launchError = null,
     stop = false;
-  const closed = new Promise((resolve) =>
+  const closed = new Promise<boolean>((resolve) =>
     child.once("close", () => resolve(true)),
   );
   child.once("error", (error) => {
@@ -639,7 +761,7 @@ export async function commandInit(config) {
     exitCode = code;
     signal = sig;
   });
-  const append = (kind, data, final = false) => {
+  const append = (kind: StreamKind, data: Buffer, final = false) => {
     try {
       let bytes = data;
       if (key) {
@@ -686,8 +808,8 @@ export async function commandInit(config) {
       stop = true;
     }
   };
-  for (const kind of ["stdout", "stderr"]) {
-    child[kind].on("data", (bytes) => append(kind, bytes));
+  for (const kind of ["stdout", "stderr"] as const) {
+    child[kind].on("data", (bytes: Buffer) => append(kind, bytes));
     child[kind].on("error", () => {
       streamError = true;
       stop = true;
@@ -701,7 +823,7 @@ export async function commandInit(config) {
   if (launchError)
     finish({
       reason: "not_started",
-      cause: launchError.code ?? launchError.message,
+      cause: errorCode(launchError) ?? errorMessage(launchError),
       truncated,
     });
   phase("running");
@@ -720,7 +842,7 @@ export async function commandInit(config) {
     try {
       process.kill(-child.pid, "SIGTERM");
     } catch (error) {
-      if (error.code !== "ESRCH") throw error;
+      if (errorCode(error) !== "ESRCH") throw error;
     }
   }
   const groupAlive = () => {
@@ -732,11 +854,12 @@ export async function commandInit(config) {
         entry = entries.readSync()
       ) {
         if (!/^\d+$/.test(entry.name)) continue;
-        let stat;
+        let stat: string;
         try {
           stat = fs.readFileSync(`${dir}/proc/${entry.name}/stat`, "utf8");
         } catch (error) {
-          if (error.code === "ENOENT" || error.code === "ESRCH") continue;
+          if (errorCode(error) === "ENOENT" || errorCode(error) === "ESRCH")
+            continue;
           throw error;
         }
         const fields = stat
@@ -756,12 +879,12 @@ export async function commandInit(config) {
     try {
       process.kill(-child.pid, "SIGKILL");
     } catch (error) {
-      if (error.code !== "ESRCH") throw error;
+      if (errorCode(error) !== "ESRCH") throw error;
     }
   }
   const pipesClosed = await Promise.race([
     closed,
-    new Promise((resolve) =>
+    new Promise<boolean>((resolve) =>
       setTimeout(
         () => resolve(false),
         Math.max(
@@ -778,10 +901,10 @@ export async function commandInit(config) {
   child.stderr.destroy();
   fs.closeSync(output.stdout);
   fs.closeSync(output.stderr);
-  if (launchSignal?.kind === "not_started")
+  if (launchState.value?.kind === "not_started")
     finish({
       reason: "not_started",
-      cause: launchSignal.cause,
+      cause: launchState.value.cause,
       truncated,
       streamError,
       pipesClosed,
@@ -791,7 +914,7 @@ export async function commandInit(config) {
       ? "timed_out"
       : stop
         ? "cancelled"
-        : launchSignal?.kind === "launched" &&
+        : launchState.value?.kind === "launched" &&
             (exitCode !== null || signal !== null)
           ? "exited"
           : "unknown",

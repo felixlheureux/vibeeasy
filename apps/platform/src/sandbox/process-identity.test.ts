@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { supervisorAlive } from "../../sandbox-native/process-identity.mjs";
+import { supervisorAlive } from "../../sandbox-native/process-identity.mts";
 
 const record = {
   supervisorPid: 42,
@@ -82,7 +82,7 @@ it("refuses a changed birth identity before command inspection", () => {
   ).toThrow("role_supervisor_birth_unknown");
 });
 
-const script = "/opt/vibeeasy-runtime/process-supervisor.mjs";
+const script = "/opt/vibeeasy-runtime/process-supervisor.mts";
 const fullRecord = {
   ...record,
   supervisorPid: 41,

@@ -24,7 +24,7 @@ for (const role of ['dev', 'semantic']) {
   if (record.generation !== generation || record.role !== role || !Number.isSafeInteger(record.pid) || !Number.isSafeInteger(record.supervisorPid)) throw Error('diagnostic_record_invalid');
   const child = stat(record.pid), supervisor = stat(record.supervisorPid);
   let commandMatches = false, commandReadable = false;
-  try { const args = bounded('/proc/' + record.supervisorPid + '/cmdline').split('\\0'); const [script,mode,encoded] = args.slice(-4,-1); const launch = JSON.parse(encoded); commandReadable = true; commandMatches = script === '/opt/vibeeasy-runtime/process-supervisor.mjs' && mode === 'role-run' && launch.token === record.token && launch.generation === generation && launch.role === role && JSON.stringify(launch.argv) === JSON.stringify(record.argv) && launch.cwd === record.cwd; } catch {}
+  try { const args = bounded('/proc/' + record.supervisorPid + '/cmdline').split('\\0'); const [script,mode,encoded] = args.slice(-4,-1); const launch = JSON.parse(encoded); commandReadable = true; commandMatches = script === '/opt/vibeeasy-runtime/process-supervisor.mts' && mode === 'role-run' && launch.token === record.token && launch.generation === generation && launch.role === role && JSON.stringify(launch.argv) === JSON.stringify(record.argv) && launch.cwd === record.cwd; } catch {}
   observations.push({role,recordPresent:true,child,childBirthMatches:child?.birth === record.birth,supervisor,supervisorBirthMatches:supervisor?.birth === record.supervisorBirth,commandReadable,commandMatches,supervisorAfter:stat(record.supervisorPid),exitRecordPresent:fs.existsSync(dir + '/exit.json')});
 }
 console.log(JSON.stringify(observations));`;

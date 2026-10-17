@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [531](531-enforce-checked-runtime-tooling.md)
 **Open questions:** none
@@ -49,11 +49,11 @@ Research basis: [Node 24.21 TypeScript](https://nodejs.org/download/release/v24.
 
 ## Behavior and acceptance
 
-- [ ] AC1: All six implementations and coupled private types are included in the invoked strict compiler program; an implementation type defect fails the gate.
-- [ ] AC2: The actual pinned development image launches the migrated tools directly with Node; it needs no runtime TypeScript compiler, workspace checkout/package alias or generated JS mirror.
-- [ ] AC3: Real native command launch/duplicate handling, cancellation/descendant settlement and stale caller protection retain their existing meaningful assertions.
-- [ ] AC4: Missing/malformed receipts and inspection/cleanup failures preserve unknown outcome, useful causes and secret exclusion; types cannot manufacture successful settlement.
-- [ ] AC5: Old source paths, process-identity declaration, obsolete invocation checks and 531's six temporary exceptions are removed; design-review evidence names retained state owners and any removed duplication.
+- [x] AC1: All six implementations and coupled private types are included in the invoked strict compiler program; an implementation type defect fails the gate.
+- [x] AC2: The actual pinned development image launches the migrated tools directly with Node; it needs no runtime TypeScript compiler, workspace checkout/package alias or generated JS mirror.
+- [x] AC3: Real native command launch/duplicate handling, cancellation/descendant settlement and stale caller protection retain their existing meaningful assertions.
+- [x] AC4: Missing/malformed receipts and inspection/cleanup failures preserve unknown outcome, useful causes and secret exclusion; types cannot manufacture successful settlement.
+- [x] AC5: Old source paths, process-identity declaration, obsolete invocation checks and 531's six temporary exceptions are removed; design-review evidence names retained state owners and any removed duplication.
 
 | Scenario / criterion | Expected result | Proof owner |
 | --- | --- | --- |
@@ -93,15 +93,16 @@ Follow the [completion and Git delivery procedure](../docs/task-authoring.md#com
 
 ## Completion record
 
-Not started. Fill with concise, reproducible evidence during execution:
+Starting state: `main` at `3867ed85`, tracking `origin/main`, clean index/worktree and no untracked files. 531 was complete; no unrelated edits or owned processes existed. The six original `.mjs` files, declaration mirror, image paths and 531 exceptions were present.
 
-- Starting state: branch / base / target / predecessor / unrelated changes.
-- Implemented: AC → observable result and authoritative owner.
-- Design review: actual caller/owner map, runtime and compiler entry points, changed validation/failure/cleanup branches, removed duplication and resolved deviations.
-- Research: exact installed pins / official source / consequence where applicable.
-- Verification: commands / discovered cases / candidate or image / results; distinguish local proof from existing external obligations.
-- Removal and docs: obsolete paths and policy entries removed; retained assertion owners and updated contracts.
-- Open questions: none at completion; otherwise exact blocker, owner and next action.
-- Debug residues: removed or explicit retained reason/next action.
-- Delivery: commit SHA / target / verified remote result in the final report.
-- Follow-ups: independent optional improvements only; no required behavior or proof deferred.
+Implemented: Six native process helpers now run as `.mts` with one image-private `native-types.mts` contract. The dedicated strict NodeNext `tsconfig.runtime-tooling.json` covers all seven files and is invoked by Platform `typecheck` and root `check`. Input parsers validate argv, stdin and protected disk data before typed use. The pinned image copies the checked sources, makes root-owned helpers guest-readable, and invokes Node directly. No compiler, package alias, JS mirror or new process manager is in the image.
+
+Design review: Worker `native-io.ts` still selects the supervisor and file-pin entry points; the supervisor dispatches role and command modes; `command-owner.mts` alone persists launch claims and terminal receipts; guest launcher and process identity helpers retain the privilege and PID-birth boundaries. `ProjectSandbox` remains the admission owner. The conversion preserves separate outcome/settlement evidence and existing no-follow, byte, deadline and cleanup guards; malformed input and protected records fail closed. The process-identity declaration, old implementations and six policy exceptions are deleted. The only native fixture adjustment uses the raw exact-ID cancellation port for the existing observation assertions, avoiding a second `perform` admission/settlement for the same command. The retained suites assert duplicate launch, cancellation, stale caller, unknown receipt, role and secret behavior. Current contracts were updated in code architecture, testing and local development docs.
+
+Research: installed image Node `24.21.0`, lockfile TypeScript `5.9.3`. Official Node 24.21 TypeScript documentation confirms stripping of erasable `.mts` syntax with explicit extensions and no tsconfig evaluation; TypeScript `erasableSyntaxOnly` checks the permitted syntax. Actual image execution, rather than compiler success, proves the runtime side.
+
+Local verification on image `sha256:5dc403213b220c692dacb123617a4a5cb6f7aa6d2b1b1272b3a76f1583f699a8`: required command ownership/lifecycle/cancellation/stale-caller plus affected lease settlement, 5 files and 14/14 cases passed; 27 owned creations, zero residue. Selected affected native IO receipt-corruption, auth-secret, semantic-role and inode-pinning cases passed 4/4; nine owned creations, zero residue. Focused invalid-role startup passed 1/1, three creations, zero residue. Root adapter/lane tests passed 21/21; Platform identity/bounds/native-exec unit tests passed 53/53. `corepack pnpm --filter @vibeeasy/platform typecheck`, `corepack pnpm check:architecture` (310 files), Biome on changed source and `git diff --check` passed. Fresh final `corepack pnpm check --force --summarize` passed 32/32 tasks, zero cached, in 8m22.467s; this includes Platform integration 521/521, unit 660/660, root 387/387, docs and static checks. No cloud tests ran.
+
+An earlier expanded exploratory seven-file native selection on a prior image passed 42/48: five IO cases failed after deliberate rejected ProjectSandbox operations with fixture ownership revocation or physical-generation change, and one malformed-mode category differed. The malformed-mode parser was corrected and its focused startup case passed on the final image. The five broader IO admission failures were outside this task's named native selector; no full-IO pass is claimed. The affected receipt, role, secret and file-pin cases named above passed on the final image. Their remaining admission behavior belongs to the ProjectSandbox/fixture owner and should be investigated separately before treating a full IO run as acceptance.
+
+External limits: no cloud/provider/host test or deployment ran. 489/490/504 retain their existing integrated acceptance and rollout roles; 526's waiver/history is unchanged. Open questions for this task: none. Debug probes were removed; `/tmp` test logs remain local evidence, not repository artifacts. Commit SHA and remote verification belong in the final delivery report.
