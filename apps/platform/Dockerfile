@@ -20,12 +20,12 @@ COPY apps/platform/src/projects/templates/app-v1.json /tmp/app-v1.json
 COPY apps/platform/src/projects/templates/basic-v1.json /tmp/basic-v1.json
 COPY apps/platform/src/projects/templates/website-v1.json /tmp/website-v1.json
 COPY apps/platform/src/projects/templates/game-v1.json /tmp/game-v1.json
-COPY apps/platform/image-tooling/prefetch-app.mjs /tmp/prefetch-app.mjs
-RUN node /tmp/prefetch-app.mjs /tmp/app-v1.json \
-    && node /tmp/prefetch-app.mjs /tmp/basic-v1.json \
-    && node /tmp/prefetch-app.mjs /tmp/website-v1.json \
-    && node /tmp/prefetch-app.mjs /tmp/game-v1.json \
-    && rm /tmp/game-v1.json /tmp/website-v1.json /tmp/app-v1.json /tmp/basic-v1.json /tmp/prefetch-app.mjs
+COPY apps/platform/image-tooling/prefetch-app.mts /tmp/prefetch-app.mts
+RUN node /tmp/prefetch-app.mts /tmp/app-v1.json \
+    && node /tmp/prefetch-app.mts /tmp/basic-v1.json \
+    && node /tmp/prefetch-app.mts /tmp/website-v1.json \
+    && node /tmp/prefetch-app.mts /tmp/game-v1.json \
+    && rm /tmp/game-v1.json /tmp/website-v1.json /tmp/app-v1.json /tmp/basic-v1.json /tmp/prefetch-app.mts
 
 # The semantic adapter is immutable image tooling; generated projects supply tsserver.
 RUN npm install --prefix /opt/vibeeasy-code-intelligence --no-audit --no-fund --save-exact typescript-language-server@6.0.1

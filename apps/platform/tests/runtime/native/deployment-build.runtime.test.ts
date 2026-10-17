@@ -94,10 +94,10 @@ if (process.env.VIBEEASY_PUBLIC_URL !== "https://prj-01arz3ndektsv4rrffq69g5fav.
 if (process.getuid?.() !== 1000) throw new Error("fixture_build_user");
 if (existsSync("/workspace/project") || existsSync("/workspace/build/.git")) throw new Error("fixture_source_metadata");
 for (const key of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "PRODUCTION_D1_API_TOKEN", "PRODUCTION_WFP_API_TOKEN", "DATABASE_URL", "SANDBOX_ACCESS_SECRET", "BETTER_AUTH_SECRET", "PREVIEW_URL"]) if (process.env[key]) throw new Error("fixture_build_credentials");
-let toolingWritable = true; try { accessSync("/opt/build-tooling/runner.mjs", fsConstants.W_OK); } catch { toolingWritable = false; }
+let toolingWritable = true; try { accessSync("/opt/build-tooling/runner.mts", fsConstants.W_OK); } catch { toolingWritable = false; }
 if (toolingWritable) throw new Error("fixture_tooling_mutable");
-accessSync("/opt/build-tooling/astro-profile.mjs", fsConstants.R_OK);
-let wrapperWritable = true; try { accessSync("/opt/build-tooling/astro-profile.mjs", fsConstants.W_OK); } catch { wrapperWritable = false; }
+accessSync("/opt/build-tooling/astro-profile.mts", fsConstants.R_OK);
+let wrapperWritable = true; try { accessSync("/opt/build-tooling/astro-profile.mts", fsConstants.W_OK); } catch { wrapperWritable = false; }
 if (wrapperWritable) throw new Error("fixture_astro_tooling_mutable");
 ${files[configFile]}`;
       if (profile === "compile-failure")

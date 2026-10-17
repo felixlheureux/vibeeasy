@@ -8,7 +8,7 @@ describe("sandbox version parity and container bootstrap compatibility", () => {
   it("rejects either runtime image losing immutable App dependency prefetch", () => {
     for (const name of ["Dockerfile", "Builds.Dockerfile"] as const) {
       const content = readFileSync(new URL(`../apps/platform/${name}`, import.meta.url), "utf8");
-      const changed = content.replace("RUN node /tmp/prefetch-app.mjs /tmp/app-v1.json", "RUN true");
+      const changed = content.replace("RUN node /tmp/prefetch-app.mts /tmp/app-v1.json", "RUN true");
       const result = checkSandboxVersionParity(name === "Dockerfile"
         ? { dockerfileContent: changed }
         : { buildsDockerfileContent: changed });
@@ -18,7 +18,7 @@ describe("sandbox version parity and container bootstrap compatibility", () => {
   it("rejects either runtime image losing immutable Basic dependency prefetch", () => {
     for (const name of ["Dockerfile", "Builds.Dockerfile"] as const) {
       const content = readFileSync(new URL(`../apps/platform/${name}`, import.meta.url), "utf8");
-      for (const input of ["COPY apps/platform/src/projects/templates/basic-v1.json /tmp/basic-v1.json", "node /tmp/prefetch-app.mjs /tmp/basic-v1.json"]) {
+      for (const input of ["COPY apps/platform/src/projects/templates/basic-v1.json /tmp/basic-v1.json", "node /tmp/prefetch-app.mts /tmp/basic-v1.json"]) {
         const changed = content.replace(input, "true");
         const result = checkSandboxVersionParity(name === "Dockerfile" ? { dockerfileContent: changed } : { buildsDockerfileContent: changed });
         expect(result.ok).toBe(false);
@@ -29,7 +29,7 @@ describe("sandbox version parity and container bootstrap compatibility", () => {
   it("rejects either runtime image losing immutable Website dependency prefetch", () => {
     for (const name of ["Dockerfile", "Builds.Dockerfile"] as const) {
       const content = readFileSync(new URL(`../apps/platform/${name}`, import.meta.url), "utf8");
-      for (const input of ["COPY apps/platform/src/projects/templates/website-v1.json /tmp/website-v1.json", "node /tmp/prefetch-app.mjs /tmp/website-v1.json", "COPY apps/platform/src/projects/templates/game-v1.json /tmp/game-v1.json", "node /tmp/prefetch-app.mjs /tmp/game-v1.json"]) {
+      for (const input of ["COPY apps/platform/src/projects/templates/website-v1.json /tmp/website-v1.json", "node /tmp/prefetch-app.mts /tmp/website-v1.json", "COPY apps/platform/src/projects/templates/game-v1.json /tmp/game-v1.json", "node /tmp/prefetch-app.mts /tmp/game-v1.json"]) {
         const changed = content.replace(input, "true");
         const result = checkSandboxVersionParity(name === "Dockerfile" ? { dockerfileContent: changed } : { buildsDockerfileContent: changed });
         expect(result.ok).toBe(false);
@@ -61,13 +61,13 @@ describe("sandbox version parity and container bootstrap compatibility", () => {
     const prefetchInputs = [
       "COPY apps/platform/src/projects/templates/app-v1.json /tmp/app-v1.json",
       "COPY apps/platform/src/projects/templates/basic-v1.json /tmp/basic-v1.json",
-      "node /tmp/prefetch-app.mjs /tmp/basic-v1.json",
+      "node /tmp/prefetch-app.mts /tmp/basic-v1.json",
       "COPY apps/platform/src/projects/templates/game-v1.json /tmp/game-v1.json",
-      "node /tmp/prefetch-app.mjs /tmp/game-v1.json",
+      "node /tmp/prefetch-app.mts /tmp/game-v1.json",
       "COPY apps/platform/src/projects/templates/website-v1.json /tmp/website-v1.json",
-      "node /tmp/prefetch-app.mjs /tmp/website-v1.json",
-      "COPY apps/platform/image-tooling/prefetch-app.mjs /tmp/prefetch-app.mjs",
-      "RUN node /tmp/prefetch-app.mjs /tmp/app-v1.json",
+      "node /tmp/prefetch-app.mts /tmp/website-v1.json",
+      "COPY apps/platform/image-tooling/prefetch-app.mts /tmp/prefetch-app.mts",
+      "RUN node /tmp/prefetch-app.mts /tmp/app-v1.json",
     ];
     const dockerfile = [
       "FROM node:24.21.0-bookworm-slim",

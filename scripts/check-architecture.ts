@@ -70,9 +70,6 @@ function isSourceFile(path: string) {
 // are exact paths: adding a neighbor or removing one without updating the policy
 // is a check failure. Raw test workers remain test fixtures, not image tooling.
 const legacyJavaScript = {
-  "apps/platform/build-tooling/astro-profile.mjs": "534 build tooling",
-  "apps/platform/build-tooling/runner.mjs": "534 build tooling",
-  "apps/platform/image-tooling/prefetch-app.mjs": "534 image prefetch",
   "apps/platform/semantic/diagnostics.mjs": "535 semantic tooling",
   "apps/platform/semantic/failure.mjs": "535 semantic tooling",
   "apps/platform/semantic/locations.mjs": "535 semantic tooling",

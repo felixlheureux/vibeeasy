@@ -20,9 +20,98 @@ import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { readBundle } from "../migration-tooling/runner.mts";
 
-const fail = () => {
-  throw new Error("build_runner_rejected");
+type Limits = {
+  maxBuildFileBytes: number;
+  maxBuildArtifactBytes: number;
+  maxBuildFiles: number;
 };
+type MigrationLimits = Parameters<typeof readBundle>[2];
+type Profile = "vite-worker-v1" | "astro-cloudflare-v1";
+type BuildInput = {
+  sha: string;
+  publicUrl: string;
+  deadlineMs: number;
+  limits: Limits;
+  migrationLimits: MigrationLimits;
+  databaseRequired: boolean;
+  maxOutputBytes: number;
+  offline: boolean;
+};
+type BuildPayload = {
+  version: 1;
+  compatibilityDate: string;
+  compatibilityFlags: string[];
+  modules: Array<{ path: string; bytes: string }>;
+  assets: Array<{ path: string; bytes: string }>;
+};
+type BuildResult = {
+  payload: BuildPayload;
+  migrations: ReturnType<typeof readBundle>;
+};
+type BuildDiagnostic = {
+  reason: string;
+  exit_code: number | null;
+  stdout_tail: string;
+  stderr_tail: string;
+  stdout_bytes: number;
+  stderr_bytes: number;
+  truncated: boolean;
+};
+type BuildError = Error & { buildDiagnostic?: BuildDiagnostic };
+type Tail = ReturnType<typeof outputTail>;
+function fail(): never {
+  throw new Error("build_runner_rejected");
+}
+function record(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+function requiredRecord(value: unknown): Record<string, unknown> {
+  return record(value) ?? fail();
+}
+function positiveNumber(value: unknown): number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+    ? value
+    : fail();
+}
+function requiredString(value: unknown): string {
+  return typeof value === "string" ? value : fail();
+}
+function requiredBoolean(value: unknown): boolean {
+  return typeof value === "boolean" ? value : fail();
+}
+function stringArray(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((item: unknown) => typeof item === "string")
+  );
+}
+function parseInput(value: unknown): BuildInput {
+  const item = requiredRecord(value);
+  const limits = requiredRecord(item.limits);
+  const migrationLimits = requiredRecord(item.migrationLimits);
+  const sha = requiredString(item.sha);
+  if (!/^[0-9a-f]{40}$/.test(sha)) fail();
+  return {
+    sha,
+    publicUrl: requiredString(item.publicUrl),
+    databaseRequired: requiredBoolean(item.databaseRequired),
+    offline: requiredBoolean(item.offline),
+    deadlineMs: positiveNumber(item.deadlineMs),
+    maxOutputBytes: positiveNumber(item.maxOutputBytes),
+    limits: {
+      maxBuildFileBytes: positiveNumber(limits.maxBuildFileBytes),
+      maxBuildArtifactBytes: positiveNumber(limits.maxBuildArtifactBytes),
+      maxBuildFiles: positiveNumber(limits.maxBuildFiles),
+    },
+    migrationLimits: {
+      count: positiveNumber(migrationLimits.count),
+      fileBytes: positiveNumber(migrationLimits.fileBytes),
+      totalBytes: positiveNumber(migrationLimits.totalBytes),
+    },
+  };
+}
 // Private diagnostics only: two fixed 8 KiB tails, independent of the kill quota.
 export const BUILD_DIAGNOSTIC_TAIL_BYTES = 8 * 1024;
 function outputTail() {
@@ -30,7 +119,7 @@ function outputTail() {
   let size = 0,
     total = 0;
   return {
-    append(data) {
+    append(data: Buffer) {
       total += data.length;
       const keep = Math.min(data.length, buffer.length);
       const previous = Math.min(size, buffer.length - keep);
@@ -41,7 +130,7 @@ function outputTail() {
     value() {
       // Ignore an incomplete leading UTF-8 codepoint after rolling the buffer.
       let start = 0;
-      while (start < size && (buffer[start] & 0xc0) === 0x80) start++;
+      while (start < size && ((buffer[start] ?? 0) & 0xc0) === 0x80) start++;
       // Invalid UTF-8 can expand into replacement characters; cap decoded bytes too.
       let text = buffer.subarray(start, size).toString("utf8");
       while (Buffer.byteLength(text) > buffer.length) text = text.slice(1);
@@ -53,8 +142,9 @@ function outputTail() {
     },
   };
 }
-export function buildDiagnosticFrame(stage, error) {
-  const detail = error?.buildDiagnostic;
+export function buildDiagnosticFrame(stage: string, error: unknown): string {
+  const candidate = record(error)?.buildDiagnostic;
+  const detail = record(candidate);
   return `build_${stage}_rejected\n${JSON.stringify({
     version: 1,
     stage,
@@ -67,12 +157,12 @@ export function buildDiagnosticFrame(stage, error) {
     truncated: detail?.truncated ?? false,
   })}`;
 }
-const safePath = (value) =>
+const safePath = (value: string): boolean =>
   // Brackets are literal filename characters (Astro dynamic routes), never globs.
   /^[A-Za-z0-9_@+.,/[\]-]+$/.test(value) &&
   !value.startsWith("/") &&
   value.split("/").every((p) => p && p !== "." && p !== "..");
-function regular(path, maxBytes) {
+function regular(path: string, maxBytes: number): Buffer {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const stat = fstatSync(fd);
@@ -91,13 +181,20 @@ function regular(path, maxBytes) {
   }
 }
 /** No hooks, filters, replacement refs, lazy fetch or customer Git configuration. */
-export function materialize(root, target, sha, limits, deadlineMs, owner) {
+export function materialize(
+  root: string,
+  target: string,
+  sha: string,
+  limits: Limits,
+  deadlineMs: number,
+  owner?: number,
+): Profile {
   if (
     !/^[0-9a-f]{40}$/.test(sha) ||
     !lstatSync(join(root, ".git")).isDirectory()
   )
     fail();
-  const git = (...args) => {
+  const git = (...args: string[]): Buffer => {
     const result = spawnSync(
       "git",
       ["--no-replace-objects", "--git-dir", join(root, ".git"), ...args],
@@ -125,16 +222,18 @@ export function materialize(root, target, sha, limits, deadlineMs, owner) {
     .filter(Boolean);
   if (entries.length > limits.maxBuildFiles) fail();
   mkdirSync(target);
-  const own = (path) => {
+  const own = (path: string) => {
     if (owner !== undefined) chownSync(path, owner, owner);
   };
   own(target);
   let total = 0;
   for (const entry of entries) {
     const match = /^(100644|100755) blob ([0-9a-f]{40})\t(.+)$/.exec(entry);
-    if (!match || !safePath(match[3]) || match[3].split("/").includes(".git"))
+    const path = match?.[3];
+    if (!match || !path || !safePath(path) || path.split("/").includes(".git"))
       fail();
-    const path = match[3];
+    const mode = match[1];
+    const hash = match[2];
     let current = root;
     for (const part of path.split("/").slice(0, -1)) {
       current = join(current, part);
@@ -147,7 +246,7 @@ export function materialize(root, target, sha, limits, deadlineMs, owner) {
       createHash("sha1")
         .update(`blob ${bytes.length}\0`)
         .update(bytes)
-        .digest("hex") !== match[2]
+        .digest("hex") !== hash
     )
       fail();
     const destination = join(target, path);
@@ -161,26 +260,38 @@ export function materialize(root, target, sha, limits, deadlineMs, owner) {
       }
     }
     writeFileSync(destination, bytes, {
-      mode: match[1] === "100755" ? 0o755 : 0o644,
+      mode: mode === "100755" ? 0o755 : 0o644,
     });
     own(destination);
   }
-  const pkg = JSON.parse(
-    regular(join(target, "package.json"), limits.maxBuildFileBytes),
+  const pkg = requiredRecord(
+    JSON.parse(
+      regular(join(target, "package.json"), limits.maxBuildFileBytes).toString(
+        "utf8",
+      ),
+    ) as unknown,
   );
   if (
     pkg.packageManager !== "pnpm@12.5.1" ||
-    pkg.engines?.node !== "24.x" ||
+    record(pkg.engines)?.node !== "24.x" ||
     !existsSync(join(target, "pnpm-lock.yaml"))
   )
     fail();
   return buildProfile(pkg, target, limits);
 }
-export function buildProfile(pkg, root, limits) {
-  if (pkg.scripts?.build === "vite build") return "vite-worker-v1";
-  const dependencies = { ...pkg.devDependencies, ...pkg.dependencies };
+export function buildProfile(
+  value: unknown,
+  root: string,
+  limits: Limits,
+): Profile {
+  const pkg = requiredRecord(value);
+  if (record(pkg.scripts)?.build === "vite build") return "vite-worker-v1";
+  const dependencies = {
+    ...record(pkg.devDependencies),
+    ...record(pkg.dependencies),
+  };
   if (
-    pkg.scripts?.build !== "astro build" ||
+    record(pkg.scripts)?.build !== "astro build" ||
     dependencies.astro !== "6.4.8" ||
     dependencies["@astrojs/cloudflare"] !== "13.7.0" ||
     dependencies.wrangler !== "4.147.0" ||
@@ -192,7 +303,7 @@ export function buildProfile(pkg, root, limits) {
   regular(join(root, "astro.config.mjs"), limits.maxBuildFileBytes);
   return "astro-cloudflare-v1";
 }
-export function buildArgv(profile, cwd = "/workspace/build") {
+export function buildArgv(profile: string, cwd = "/workspace/build"): string[] {
   if (profile === "vite-worker-v1")
     return ["/opt/pnpm/pnpm", "exec", "vite", "build"];
   if (profile === "astro-cloudflare-v1")
@@ -204,14 +315,15 @@ export function buildArgv(profile, cwd = "/workspace/build") {
       "--config",
       relative(
         realpathSync(cwd),
-        fileURLToPath(new URL("./astro-profile.mjs", import.meta.url)),
+        fileURLToPath(new URL("./astro-profile.mts", import.meta.url)),
       ),
     ];
-  fail();
+  return fail();
 }
-export function validateAstroConfig(config) {
+export function validateAstroConfig(value: unknown): Record<string, unknown> {
+  const config = requiredRecord(value);
   if (
-    config?.adapter?.name !== "@astrojs/cloudflare" ||
+    record(config.adapter)?.name !== "@astrojs/cloudflare" ||
     (config.output !== undefined && config.output !== "static") ||
     config.outDir !== undefined ||
     config.build !== undefined
@@ -220,16 +332,18 @@ export function validateAstroConfig(config) {
   return config;
 }
 export async function command(
-  argv,
-  cwd,
-  deadlineMs,
-  maxOutputBytes,
-  owner,
-  offline,
-  publicUrl,
-) {
+  argv: string[],
+  cwd: string,
+  deadlineMs: number,
+  maxOutputBytes: number,
+  owner?: number,
+  offline = false,
+  publicUrl?: string,
+): Promise<void> {
   if (deadlineMs <= Date.now()) fail();
-  const child = spawn(argv[0], argv.slice(1), {
+  const executable = argv[0];
+  if (!executable) fail();
+  const child = spawn(executable, argv.slice(1), {
     cwd,
     detached: true,
     uid: owner,
@@ -245,22 +359,25 @@ export async function command(
       ...(offline ? { npm_config_offline: "true" } : {}),
       ...(publicUrl === undefined ? {} : { VIBEEASY_PUBLIC_URL: publicUrl }),
     },
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "pipe", "pipe"] as ("ignore" | "pipe")[],
   });
+  const stdoutPipe = child.stdout,
+    stderrPipe = child.stderr;
+  if (!stdoutPipe || !stderrPipe) fail();
   let bytes = 0,
     overflow = false,
     expired = false;
   const stdout = outputTail(),
     stderr = outputTail();
-  let deadlineReached;
-  const drainDeadline = new Promise((resolve) => {
+  let deadlineReached!: () => void;
+  const drainDeadline = new Promise<void>((resolve) => {
     deadlineReached = resolve;
   });
   const kill = () => {
     try {
       if (child.pid) process.kill(-child.pid, "SIGKILL");
     } catch (error) {
-      if (error.code !== "ESRCH") throw error;
+      if (record(error)?.code !== "ESRCH") throw error;
     }
   };
   const timer = setTimeout(
@@ -271,7 +388,7 @@ export async function command(
     },
     Math.max(1, deadlineMs - Date.now()),
   );
-  const drain = (tail, data) => {
+  const drain = (tail: Tail, data: Buffer) => {
     tail.append(data);
     bytes += data.length;
     if (bytes > maxOutputBytes && !overflow) {
@@ -279,12 +396,14 @@ export async function command(
       kill();
     }
   };
-  child.stdout.on("data", (data) => drain(stdout, data));
-  child.stderr.on("data", (data) => drain(stderr, data));
-  let observedExit = null;
-  const closed = new Promise((resolve) => child.on("close", resolve));
+  stdoutPipe.on("data", (data: Buffer) => drain(stdout, data));
+  stderrPipe.on("data", (data: Buffer) => drain(stderr, data));
+  let observedExit: number | null = null;
+  const closed = new Promise<void>((resolve) =>
+    child.on("close", () => resolve()),
+  );
   try {
-    const exit = await new Promise((resolve, reject) => {
+    const exit = await new Promise<number | null>((resolve, reject) => {
       child.on("error", reject);
       child.on("exit", resolve);
     });
@@ -298,7 +417,11 @@ export async function command(
   } catch (error) {
     const out = stdout.value(),
       err = stderr.value();
-    error.buildDiagnostic = {
+    const failure =
+      error instanceof Error
+        ? (error as BuildError)
+        : (new Error("build_runner_rejected", { cause: error }) as BuildError);
+    failure.buildDiagnostic = {
       reason: expired
         ? "deadline"
         : overflow
@@ -313,13 +436,13 @@ export async function command(
       stderr_bytes: err.bytes,
       truncated: out.truncated || err.truncated,
     };
-    throw error;
+    throw failure;
   } finally {
     clearTimeout(timer);
     kill();
   }
 }
-function names(path, maximum) {
+function names(path: string, maximum: number): string[] {
   const directory = opendirSync(path);
   const result = [];
   try {
@@ -334,7 +457,11 @@ function names(path, maximum) {
   }
   return result;
 }
-export function collect(root, limits, profile = "vite-worker-v1") {
+export function collect(
+  root: string,
+  limits: Limits,
+  profile: string = "vite-worker-v1",
+): BuildPayload {
   if (!["vite-worker-v1", "astro-cloudflare-v1"].includes(profile)) fail();
   const astro = profile === "astro-cloudflare-v1";
   const dist = join(root, "dist");
@@ -344,14 +471,23 @@ export function collect(root, limits, profile = "vite-worker-v1") {
   );
   if (
     directories.length !== 1 ||
+    !directories[0] ||
     !safePath(directories[0]) ||
     !lstatSync(join(dist, directories[0])).isDirectory()
   )
     fail();
   const worker = join(dist, directories[0]);
-  const config = JSON.parse(
-    regular(join(worker, "wrangler.json"), limits.maxBuildFileBytes),
+  const config = requiredRecord(
+    JSON.parse(
+      regular(join(worker, "wrangler.json"), limits.maxBuildFileBytes).toString(
+        "utf8",
+      ),
+    ) as unknown,
   );
+  const compatibilityDate = requiredString(config.compatibility_date);
+  const flags: unknown = config.compatibility_flags ?? [];
+  if (!stringArray(flags)) fail();
+  const compatibilityFlags = flags;
   if (config.main !== (astro ? "entry.mjs" : "index.js")) fail();
   if (astro) {
     if (directories[0] !== "server") fail();
@@ -359,9 +495,13 @@ export function collect(root, limits, profile = "vite-worker-v1") {
   }
   let total = 0,
     count = 0;
-  const walk = (base, prefix = "", modules = false) => {
+  const walk = (
+    base: string,
+    prefix = "",
+    modules = false,
+  ): Array<{ path: string; bytes: string }> => {
     if (!lstatSync(join(base, prefix)).isDirectory()) fail();
-    const files = [];
+    const files: Array<{ path: string; bytes: string }> = [];
     for (const name of names(join(base, prefix), limits.maxBuildFiles).sort()) {
       if (++count > limits.maxBuildFiles) fail();
       if (modules && !prefix && [".vite", "wrangler.json"].includes(name))
@@ -404,14 +544,15 @@ export function collect(root, limits, profile = "vite-worker-v1") {
     fail();
   return {
     version: 1,
-    compatibilityDate: config.compatibility_date,
-    compatibilityFlags: config.compatibility_flags ?? [],
+    compatibilityDate,
+    compatibilityFlags,
     modules,
     assets,
   };
 }
 /** Reject provider authority, including newly introduced Wrangler fields, by default. */
-export function validateAstroOutput(config) {
+export function validateAstroOutput(value: unknown): void {
+  const config = requiredRecord(value);
   const descriptive = new Set([
     "configPath",
     "userConfigPath",
@@ -428,7 +569,7 @@ export function validateAstroOutput(config) {
     "no_bundle",
     "python_modules",
   ]);
-  const empty = (value) => {
+  const empty = (value: unknown): boolean => {
     if (Array.isArray(value)) return value.length === 0;
     return (
       value !== null &&
@@ -440,6 +581,7 @@ export function validateAstroOutput(config) {
     if (!descriptive.has(key) && !empty(value)) fail();
   }
   if (
+    typeof config.compatibility_date !== "string" ||
     !/^\d{4}-\d{2}-\d{2}$/.test(config.compatibility_date) ||
     !Array.isArray(config.compatibility_flags) ||
     config.compatibility_flags.length !== 1 ||
@@ -448,23 +590,34 @@ export function validateAstroOutput(config) {
       JSON.stringify({ directory: "../client", binding: "ASSETS" }) ||
     config.no_bundle !== true ||
     !Array.isArray(config.rules) ||
-    config.rules.some(
-      (rule) =>
+    config.rules.some((value: unknown) => {
+      const rule = record(value);
+      return (
+        !rule ||
         rule.type !== "ESModule" ||
         !Array.isArray(rule.globs) ||
-        rule.globs.some((glob) => !["**/*.js", "**/*.mjs"].includes(glob)) ||
-        Object.keys(rule).some((key) => !["type", "globs"].includes(key)),
-    )
+        rule.globs.some(
+          (glob: unknown) => glob !== "**/*.js" && glob !== "**/*.mjs",
+        ) ||
+        Object.keys(rule).some((key) => !["type", "globs"].includes(key))
+      );
+    })
   )
     fail();
 }
 let buildStage = "source";
-export function readBuildMigrations(root, input) {
+export function readBuildMigrations(
+  root: string,
+  input: Pick<
+    BuildInput,
+    "databaseRequired" | "sha" | "migrationLimits" | "deadlineMs"
+  >,
+) {
   return input.databaseRequired === false
     ? []
     : readBundle(root, input.sha, input.migrationLimits, input.deadlineMs);
 }
-export async function build(input) {
+export async function build(input: BuildInput): Promise<BuildResult> {
   buildStage = "source";
   // Read immutable migration provenance before executing any customer code.
   const migrations = readBuildMigrations("/workspace/project", input);
@@ -517,7 +670,9 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   try {
-    const result = await build(JSON.parse(readFileSync(0, "utf8")));
+    const result = await build(
+      parseInput(JSON.parse(readFileSync(0, "utf8")) as unknown),
+    );
     process.stdout.write(JSON.stringify(result));
   } catch (error) {
     try {

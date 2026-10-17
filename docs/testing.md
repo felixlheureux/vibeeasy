@@ -880,6 +880,12 @@ starter build, immutable artifact bytes, source separation and credential isolat
 It shares receipt-owned native container/image cleanup and stays outside ordinary
 `check`. Node tooling tests prove source/file/output bounds; real PostgreSQL tests
 prove checkpoint selection, artifact ownership, supersession and reconciliation.
+Both image prefetch entry points run checked `image-tooling/prefetch-app.mts` with
+the pinned Node directly. The Builds image runs checked `build-tooling/runner.mts`
+and its `astro-profile.mts` wrapper; Platform `typecheck` and `check:architecture`
+cover their strict compiler membership. Rebuild both images after tooling changes;
+the Builds native lane exercises the copied runner, while the image builds prove
+the retained App/Basic/Website/Game prefetch inputs.
 
 The retained `tests/fixtures/astro-cloudflare` workspace supplies pinned Astro
 tooling for the ordinary build-tooling regression. That proof materializes an

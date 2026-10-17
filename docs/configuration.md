@@ -76,7 +76,7 @@ introduced. Task470 owns matching hosted/source/caller retrieval after rollout.
 bytes, 4 MiB per regular file and 1,024 files/entries. Encoded artifact transport is
 bounded separately for base64/JSON expansion. The command kill policy reuses the workspace
 output allocation, and build lifetime reuses the deployment timeout. Private failed-build
-diagnostics retain two fixed 8 KiB tails in `build-tooling/runner.mjs`; the native
+diagnostics retain two fixed 8 KiB tails in `build-tooling/runner.mts`; the native
 reader/event ceiling is 112 KiB for JSON escaping. These local diagnostic bounds
 are independent of the unchanged command kill quota and have no environment override.
 The [operator runbook](beta-defect-runbook.md) owns access/privacy instructions. The existing

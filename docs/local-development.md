@@ -682,7 +682,10 @@ docker build --platform linux/amd64 -f apps/platform/Builds.Dockerfile -t vibeea
 corepack pnpm --filter @vibeeasy/platform test:runtime:builds
 ```
 
-The image prefetches the pinned pnpm binary, package store and registry policy metadata
+The Builds image copies checked `build-tooling/runner.mts` and `astro-profile.mts` and
+executes the runner with pinned Node 24.21.0. Both Builds and Project images run
+checked `image-tooling/prefetch-app.mts` during image preparation. The Builds image
+prefetches the pinned pnpm binary, package store and registry policy metadata
 for its unprivileged build user. The test uses no external registry access or hosted
 credentials. Build support alone does not publish an application; later production
 phases remain unavailable.

@@ -261,7 +261,7 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
       stage = "runner";
       const process = await execNative(
         this.container,
-        ["node", "/opt/build-tooling/runner.mjs"],
+        ["node", "/opt/build-tooling/runner.mts"],
         {
           cwd: "/opt/build-tooling",
           env: { ...PROJECT_SANDBOX_POLICY.startupEnv },

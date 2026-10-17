@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { validateAstroConfig } from "./runner.mjs";
+import { validateAstroConfig } from "./runner.mts";
 
 /** Configuration is customer code, executed only in the unprivileged build process. */
 // Astro's CLI loads this immutable wrapper, never a caller-supplied command.

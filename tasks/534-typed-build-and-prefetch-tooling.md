@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [533](533-typed-migration-tooling.md)
 **Open questions:** none
@@ -45,11 +45,11 @@ The three files implement one image build/preparation boundary. Predecessor 533 
 
 ## Behavior and acceptance
 
-- [ ] AC1: All three implementations are strict-checked through the connected runtime program; image build/prefetch invocations execute the correct `.mts` files directly.
-- [ ] AC2: Existing supported build profiles produce the same required outputs and source/migration identity; deployment inputs stay independent of mutable IDE state.
-- [ ] AC3: Malformed metadata, unsupported profile/output, bounded filesystem violations and failed child processes retain their current rejection and useful diagnostic behavior.
-- [ ] AC4: Old `.mjs` implementations and invocation paths/temporary exceptions are gone; generated customer JS remains valid; no duplicated migration reader, compatibility shim or runtime transpiler is added.
-- [ ] AC5: Final diff review records build policy versus mechanism ownership and resolves any coupled validation/error-handling defect exposed by migration.
+- [x] AC1: All three implementations are strict-checked through the connected runtime program; image build/prefetch invocations execute the correct `.mts` files directly.
+- [x] AC2: Existing supported build profiles produce the same required outputs and source/migration identity; deployment inputs stay independent of mutable IDE state.
+- [x] AC3: Malformed metadata, unsupported profile/output, bounded filesystem violations and failed child processes retain their current rejection and useful diagnostic behavior.
+- [x] AC4: Old `.mjs` implementations and invocation paths/temporary exceptions are gone; generated customer JS remains valid; no duplicated migration reader, compatibility shim or runtime transpiler is added.
+- [x] AC5: Final diff review records build policy versus mechanism ownership and resolves any coupled validation/error-handling defect exposed by migration.
 
 | Scenario / criterion | Expected result | Proof owner |
 | --- | --- | --- |
@@ -88,15 +88,11 @@ Follow the [completion and Git delivery procedure](../docs/task-authoring.md#com
 
 ## Completion record
 
-Not started. Fill with concise, reproducible evidence during execution:
-
-- Starting state: branch / base / target / predecessor / unrelated changes.
-- Implemented: AC → observable result and authoritative owner.
-- Design review: actual caller/owner map, runtime and compiler entry points, changed validation/failure/cleanup branches, removed duplication and resolved deviations.
-- Research: exact installed pins / official source / consequence where applicable.
-- Verification: commands / discovered cases / candidate or image / results; distinguish local proof from existing external obligations.
-- Removal and docs: obsolete paths and policy entries removed; retained assertion owners and updated contracts.
-- Open questions: none at completion; otherwise exact blocker, owner and next action.
-- Debug residues: removed or explicit retained reason/next action.
-- Delivery: commit SHA / target / verified remote result in the final report.
-- Follow-ups: independent optional improvements only; no required behavior or proof deferred.
+- Starting state: clean `main` at `c3cea6a8` tracking `origin/main`; 533 complete, no unrelated edits or untracked files. Target: `origin/main`.
+- Implemented: AC1 moves the build runner, Astro profile and retained-template prefetch to `.mts`, adds them to Platform's strict `tsconfig.runtime-tooling.json`, and updates both Dockerfiles, the Worker adapter and actual tests. AC2 retains the exact Git materializer, checked migration bundle reader, Vite/Astro profiles and normalized artifact collection. AC3 narrows stdin, package, retained artifact and Wrangler JSON as unknown; a malformed compatibility-flags output now rejects before artifact emission. Existing file/byte limits, subprocess tails and primary errors remain. AC4 removes three old sources and exact architecture exceptions; no runtime compiler or generated customer JS change. AC5 is addressed by the design review below.
+- Design review: `DeploymentBuildRunner` owns checkpoint selection, receipt/unknown-outcome handling and physical cleanup; `build-tooling/runner.mts` owns bounded Git materialization, fixed install/compile commands and collection. `astro-profile.mts` validates the customer config in unprivileged build compute. `prefetch-app.mts` reads retained template files only during image construction. The runner imports 533's single `readBundle`; its limit/result types derive from that checked function, with no second parser. Child failures keep their original `Error` and bounded tails; malformed stdin and output fail before claiming success. The existing native suite covers exact source, offline Vite/Astro/Game, failure frames, credential isolation and cleanup. No retry or deployment policy moved into image tooling.
+- Research: installed Node `24.21.0`, TypeScript `5.9.3`, pnpm `12.5.1`; both image bases pin Node `24.21.0`. [Node's pinned TypeScript documentation](https://nodejs.org/download/release/v24.21.0/docs/api/typescript.html) confirms direct erasable `.mts`, explicit extensions, no runtime typecheck or tsconfig aliases. No dependency upgrade.
+- Verification: focused root Vitest build and sandbox-version selectors passed 38 cases (24 build, 14 image wiring); Platform `typecheck`, `check:architecture` and strict runtime-tooling `tsc` passed. Builds image `sha256:6c39cdace6cd762750045a3fe396aec54c3fded3c4e05c7a4ba6e956f1076878` built; `test:runtime:builds` passed 17 cases in the configured rootless namespace, with 28 owned creations and zero residue. Project image `sha256:1205ad2f3c9ea2b78784713dbcc212faa6adf55b74c654cca9e135fad9ee5607` built and a direct container check found its pnpm store and guest Corepack cache. Fresh `corepack pnpm check --force --summarize` passed 32/32 tasks, zero cached, including 24 final build-tooling cases, strict types, architecture and the fixed-port D1 journey. Post-evidence `corepack pnpm docs:check` and `python3 scripts/runner_queue.py --check` passed. These are local results; existing 489/490/525 integrated/hosted obligations remain with their owners. CI is manual-only and was not run; no image publication or deployment occurred.
+- Removal and docs: old `.mjs` implementation/import/image paths and three policy entries are gone; retained failure and source assertions remain in their root/native suites. Updated `docs/code-architecture.md`, `docs/testing.md`, `docs/local-development.md` and `docs/configuration.md` for current runtime/paths.
+- Debug residues: none. An initial focused run in the tool sandbox hit fixture `git` EPERM and suppressed child output; the same selector passed with permitted local process execution. No product patch or probe was retained for that harness restriction. Pre-existing 12-hour ProjectSandbox containers are unrelated and preserved; the task's native fixture reported zero owned residue.
+- Open questions: none. Delivery: completion commit and `origin/main` verification are reported in the final response. Follow-ups: no required 534 behavior or proof deferred.

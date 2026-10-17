@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   cpSync,
   linkSync,
@@ -25,7 +25,7 @@ import {
   readBuildMigrations,
   validateAstroConfig,
   validateAstroOutput,
-} from "../apps/platform/build-tooling/runner.mjs";
+} from "../apps/platform/build-tooling/runner.mts";
 import { buildPayload } from "../apps/platform/src/deployments/build-artifact.js";
 
 import { MIGRATION_LIMITS } from "../apps/platform/src/deployments/migration-bundle.js";
@@ -35,6 +35,38 @@ import {
 } from "../apps/platform/src/sandbox/build-diagnostic.js";
 
 const directories: string[] = [];
+it("rejects malformed image tooling inputs before running package or build commands", () => {
+  const directory = mkdtempSync(join(tmpdir(), "build-tooling-input-"));
+  directories.push(directory);
+  const artifact = join(directory, "artifact.json");
+  writeFileSync(
+    artifact,
+    JSON.stringify({ files: { "pnpm-lock.yaml": "lock" } }),
+  );
+  const prefetch = spawnSync(
+    process.execPath,
+    [resolve("apps/platform/image-tooling/prefetch-app.mts"), artifact],
+    { encoding: "utf8" },
+  );
+  expect(prefetch.status).not.toBe(0);
+  expect(prefetch.stderr).toContain(
+    "Retained template artifact is missing pnpm-workspace.yaml",
+  );
+  const build = spawnSync(
+    process.execPath,
+    [resolve("apps/platform/build-tooling/runner.mts")],
+    {
+      input: JSON.stringify({
+        sha: "0".repeat(40),
+        limits: { maxBuildFiles: "untrusted" },
+      }),
+      encoding: "utf8",
+    },
+  );
+  expect(build.status).not.toBe(0);
+  expect(build.stderr).toContain("build_source_rejected");
+  expect(build.stdout).toBe("");
+});
 it("bounds both tails and the worst-case JSON-escaped frame while draining every byte", async () => {
   const f = fixture();
   const error = await command(
@@ -483,6 +515,22 @@ it("collects modules/assets but rejects links, missing output and artifact bound
   expect(() =>
     collect(f.root, { ...limits, maxBuildArtifactBytes: 1 }),
   ).toThrow();
+  writeFileSync(
+    join(worker, "wrangler.json"),
+    JSON.stringify({
+      main: "index.js",
+      compatibility_date: "2026-09-18",
+      compatibility_flags: [7],
+    }),
+  );
+  expect(() => collect(f.root, limits)).toThrow();
+  writeFileSync(
+    join(worker, "wrangler.json"),
+    JSON.stringify({
+      main: "index.js",
+      compatibility_date: "2026-09-18",
+    }),
+  );
   symlinkSync("/etc/passwd", join(assets, "leak"));
   expect(() => collect(f.root, limits)).toThrow();
 });
