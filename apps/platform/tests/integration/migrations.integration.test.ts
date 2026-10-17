@@ -249,7 +249,7 @@ it("applies the committed baseline and production database/migration, release-in
       {
         key: "website",
         id: WEBSITE_VERSION_ID,
-        version: "1",
+        version: "2",
         source_ref: WEBSITE_SOURCE_REF,
         database_enabled: false,
         accounts_enabled: false,

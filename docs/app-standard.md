@@ -434,7 +434,8 @@ static assets and an on-demand health endpoint through the same artifact shape.
 ## Website authoring source
 
 [`templates/website`](../templates/website) is a standalone static-first Astro 6
-source package, retained as immutable Website v1. Explicit `website` creation
+source package, published as immutable Website v2 while v1 remains available for
+existing Project descriptors. Explicit `website` creation
 selects it with database and Accounts capabilities disabled. Astro 6.4.8 and
 Cloudflare adapter 13.7.0 match the supported exact-source deployment build profile.
 Ordinary pages prerender; `/health` is the sole on-demand JSON endpoint. No React,
@@ -455,8 +456,9 @@ server-only on-demand Astro endpoints and direct `cloudflare:workers` environmen
 imports. Database enablement does not modify source or provision Live D1.
 
 The package owns an independent frozen lockfile and `pnpm check`: Astro/type
-validation, Node tests of actual isolated static builds/local workerd health,
-and production build. Development uses strict port 5173 and Astro HMR. The retained artifact includes exact text and binary image bytes and a standalone
+validation and Project-owned Node tests. `pnpm build` is explicit. Platform Website
+acceptance owns isolated static builds, local Worker health and unchanged starter
+assertions. Development uses strict port 5173 and Astro HMR. The retained artifact includes exact text and binary image bytes and a standalone
 ignore policy for generated output. Hosted Working/HMR, source-only physical
 recovery, canonical Live SEO and no-D1 proof live in
 [`website-template.cloud.test.ts`](../tests/cloud/website-template.cloud.test.ts).

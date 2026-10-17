@@ -38,7 +38,7 @@ describe("immutable bundled template source", () => {
   it("retains exact Website text and binary source with fail-closed selectors", () => {
     const source = templateSource(WEBSITE_VERSION_ID, WEBSITE_SOURCE_REF);
     expect(
-      `website/1/sha256:${createHash("sha256")
+      `website/2/sha256:${createHash("sha256")
         .update(
           JSON.stringify({
             files: source.files,
@@ -48,6 +48,8 @@ describe("immutable bundled template source", () => {
         .digest("hex")}`,
     ).toBe(WEBSITE_SOURCE_REF);
     expect(source.initialSha).toBe(WEBSITE_INITIAL_SHA);
+    expect(source.files).not.toHaveProperty("tests/node/build.test.mjs");
+    expect(source.files).toHaveProperty("tests/node/routes.test.ts");
     expect(Object.isFrozen(source.files)).toBe(true);
     expect(Object.isFrozen(source.binaryFiles)).toBe(true);
     expect(Object.keys(source.binaryFiles).sort()).toEqual([
@@ -63,6 +65,14 @@ describe("immutable bundled template source", () => {
     expect(source.files[".gitignore"]).toContain(".astro/");
     expect(source.files["astro.config.mjs"]).toContain("VIBEEASY_PUBLIC_URL");
     expect(source.files["README.md"]).toContain("docs/database.md");
+    const websiteScripts = JSON.parse(
+      source.files["package.json"] ?? "{}",
+    ).scripts;
+    expect(websiteScripts.check).toBe(
+      "corepack pnpm typecheck && corepack pnpm test",
+    );
+    expect(websiteScripts.test).toBe("node --test tests/node/*.test.ts");
+    expect(websiteScripts.build).toBe("astro build");
     expect(JSON.parse(source.files["wrangler.jsonc"] ?? "")).not.toHaveProperty(
       "d1_databases",
     );
@@ -75,6 +85,14 @@ describe("immutable bundled template source", () => {
       expect(() => templateSource(id ?? "", ref ?? null)).toThrow(
         expect.objectContaining({ code: "project.provisioning" }),
       );
+  });
+  it("retains Website v1 for existing Project descriptors", () => {
+    const source = templateSource(
+      "01995b6f-0000-7000-8000-000000000007",
+      "website/1/sha256:4289e1bf771afa0bc3979a5338f5a6a13aef3de4bddefd202f1e3ed87965b0c8",
+    );
+    expect(source.initialSha).toBe("fd1aa90695332b1475b3ad53838e27f12092e2e9");
+    expect(source.files).toHaveProperty("tests/node/build.test.mjs");
   });
   it("retains exact standalone Game v1 and rejects mismatched selectors", () => {
     const { files, initialSha } = templateSource(

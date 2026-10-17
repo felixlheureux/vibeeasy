@@ -13,12 +13,16 @@ Use Node 24 and Corepack pnpm 12.5.1:
 corepack pnpm install --frozen-lockfile
 corepack pnpm dev --host 0.0.0.0 --port 5173
 corepack pnpm check
+corepack pnpm build
 ```
 
 Port 5173 is strict: if occupied, development fails rather than switching ports.
-Astro owns HMR. `check` runs Astro/type validation, actual production-output and
-local Worker tests, then `astro build`. Tests own and remove temporary builds and
-local runtimes; they need no hosted credentials or monorepo packages.
+Astro owns HMR. `check` runs Astro/type validation and the Project's Node tests.
+Run `build` explicitly to inspect production output before publication. VibeEasy's
+platform acceptance separately certifies the unchanged starter with synthetic
+public and local origins, built assets and a local Worker; Project tests may be
+changed to match the application. A browser interaction check is useful after
+adding client behavior, but is not required by `check`.
 
 ## Source map
 

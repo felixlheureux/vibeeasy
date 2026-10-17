@@ -6,6 +6,7 @@ import appV1 from "./app-v1.json" with { type: "json" };
 import basicV1 from "./basic-v1.json" with { type: "json" };
 import gameV1 from "./game-v1.json" with { type: "json" };
 import websiteV1 from "./website-v1.json" with { type: "json" };
+import websiteV2 from "./website-v2.json" with { type: "json" };
 
 export const APP_VERSION_ID = "01995b6f-0000-7000-8000-000000000004";
 export const APP_SOURCE_REF =
@@ -17,12 +18,18 @@ export const BASIC_SOURCE_REF =
   "basic/1/sha256:40523c122a2302f8bf795ec9e40975e087bba79e96c439cda591d0a74f97c867";
 export const BASIC_INITIAL_SHA = "cec223ebbd770e02cd5233e13541550623385484";
 Object.freeze(basicV1);
-export const WEBSITE_VERSION_ID = "01995b6f-0000-7000-8000-000000000007";
-export const WEBSITE_SOURCE_REF =
+const WEBSITE_V1_VERSION_ID = "01995b6f-0000-7000-8000-000000000007";
+const WEBSITE_V1_SOURCE_REF =
   "website/1/sha256:4289e1bf771afa0bc3979a5338f5a6a13aef3de4bddefd202f1e3ed87965b0c8";
-export const WEBSITE_INITIAL_SHA = "fd1aa90695332b1475b3ad53838e27f12092e2e9";
+const WEBSITE_V1_INITIAL_SHA = "fd1aa90695332b1475b3ad53838e27f12092e2e9";
 Object.freeze(websiteV1.files);
 Object.freeze(websiteV1.binaryFiles);
+export const WEBSITE_VERSION_ID = "01995b6f-0000-7000-8000-000000000009";
+export const WEBSITE_SOURCE_REF =
+  "website/2/sha256:c761d283e30c5a47888bac1836269ef8c8808e94d4c14e503c709bf627a6397d";
+export const WEBSITE_INITIAL_SHA = "fcd0df1760148d4f0408841e4dea9c7d9108fbac";
+Object.freeze(websiteV2.files);
+Object.freeze(websiteV2.binaryFiles);
 export const GAME_VERSION_ID = "01995b6f-0000-7000-8000-000000000008";
 export const GAME_SOURCE_REF =
   "game/1/sha256:1f5b806a7c74844cc046a259955a5d20f68d4fc5f95476b6e1289c5bba4c9eb5";
@@ -51,9 +58,17 @@ const versions = [
     versionId: WEBSITE_VERSION_ID,
     templateKey: "website",
     sourceRef: WEBSITE_SOURCE_REF,
+    files: websiteV2.files,
+    binaryFiles: websiteV2.binaryFiles,
+    initialSha: WEBSITE_INITIAL_SHA,
+  },
+  {
+    versionId: WEBSITE_V1_VERSION_ID,
+    templateKey: "website",
+    sourceRef: WEBSITE_V1_SOURCE_REF,
     files: websiteV1.files,
     binaryFiles: websiteV1.binaryFiles,
-    initialSha: WEBSITE_INITIAL_SHA,
+    initialSha: WEBSITE_V1_INITIAL_SHA,
   },
   {
     versionId: BASIC_VERSION_ID,

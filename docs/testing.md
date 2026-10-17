@@ -1350,15 +1350,17 @@ successful-path probes or hidden acceptance skips.
 
 ## Website source proof
 
-The standalone Website package uses Node's test runner for production-output
-assertions. Each case owns an isolated temporary source/build and local workerd,
+The standalone Website package uses Node's test runner for Project-owned route
+assertions. Its default `check` runs type validation and those tests; `build` is
+explicit. Platform Website acceptance owns production-output assertions. Each
+case owns an isolated temporary source/build and local workerd,
 with cleanup in finally. Actual Astro builds prove static metadata, public-origin
 priority over source env files, canonical sitemap/robots, compiled responsive
 images, no baseline hydration/scripts, no DB/Images/KV binding, and the built
 Worker's read-only JSON health endpoint. The absent-origin case proves omitted
 public identity/sitemap and crawler exclusion. Dependencies are installed before
-tests; tests do not call providers. Root `test:starter` includes this proof and
-the fresh gate includes Website type validation and production build. Hosted
+tests; tests do not call providers. Root platform tests include this proof and
+the fresh gate includes Website type validation and explicit production build. Hosted
 catalog, HMR, Working/Live routing and recovery remain separate acceptance.
 
 Website catalog acceptance uses the standard public OAuth/MCP and exact-owned

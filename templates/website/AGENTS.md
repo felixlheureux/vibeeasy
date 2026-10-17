@@ -1,7 +1,9 @@
 # Website engineering
 
 - Read README.md and current source before editing. Use Node 24 and Corepack pnpm
-  12.5.1; keep the standalone lockfile synchronized. Run `corepack pnpm check`.
+  12.5.1; keep the standalone lockfile synchronized. Run `corepack pnpm check`
+  for type and Project tests, and `corepack pnpm build` when validating production
+  output. Update tests for the application's current behavior.
 - Preserve static-first Astro pages. Add on-demand routes or client JavaScript only
   when the requested feature needs them; no default React, auth or database.
 - SiteLayout owns the document, Seo owns metadata, and global.css owns semantic

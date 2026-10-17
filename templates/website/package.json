@@ -11,8 +11,8 @@
     "dev": "astro dev --host 0.0.0.0 --port 5173",
     "build": "astro build",
     "typecheck": "astro check",
-    "test": "node --test tests/node/*.test.mjs",
-    "check": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm build"
+    "test": "node --test tests/node/*.test.ts",
+    "check": "corepack pnpm typecheck && corepack pnpm test"
   },
   "dependencies": {
     "astro": "6.4.8",

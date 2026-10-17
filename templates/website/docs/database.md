@@ -178,8 +178,8 @@ actual endpoint), adding Zod if needed. Use parameterized Drizzle queries, bound
 reads at the database boundary and validate results. Keep SQL/provider errors
 private. Never expose DB directly or add generic CRUD/repository abstractions.
 
-Extend the existing Node test runner's build/local-workerd pattern in
-tests/node/build.test.mjs. Configure actual local D1 on the disposable Miniflare
+Add Project-owned Node tests for application logic and a disposable build/Miniflare
+test for D1 behavior. Configure actual local D1 on that Miniflare
 Worker and type it in src/env.d.ts. Apply each committed migration in numeric
 order using that local D1 binding's exec before exercising the built endpoint.
 Send valid and invalid HTTP requests; prove validation, write/read persistence and

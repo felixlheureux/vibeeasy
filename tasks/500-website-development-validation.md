@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [499](499-resumable-workspace-exec.md)
 **Open questions:** none
@@ -18,7 +18,7 @@ This task occupies the exact prerequisite slot above; [README.md](README.md) own
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow the exact queue position and named prerequisites.
 
 ### Scope
 
@@ -85,13 +85,13 @@ Locate the current template generation/check scripts and record their exact name
 
 ## Behavior and acceptance
 
-- [ ] AC1: Website checks validate the generated application without rerunning unchanged template certification; meaningful starter assertions move to their platform owner and exact pinned deployment builds remain required. Every locked decision and named milestone remains required.
-- [ ] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
-- [ ] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
-- [ ] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
-- [ ] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
-- [ ] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
-- [ ] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+- [x] AC1: Website checks validate the generated application without rerunning unchanged template certification; meaningful starter assertions move to their platform owner and exact pinned deployment builds remain required. Every locked decision and named milestone remains required.
+- [x] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
+- [x] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
+- [x] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
+- [x] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
+- [x] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
+- [x] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -159,8 +159,21 @@ Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh t
 
 ## Completion record
 
-Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response.
 
 ### Task-specific evidence and stopping boundary
 
 Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.
+
+### Local implementation evidence — 2026-10-17
+
+- Starting state: `main` at `dcfd082b`, matching `origin/main`; task 499's completion commit was present. Index, worktree and untracked-file scan were clean. No unrelated edits or owned processes existed.
+- AC1/AC4 assertion ledger: default Project `check` now invokes Astro check and `tests/node/routes.test.ts` (health JSON and both robots modes), with **zero** builds. The separate `build` command invokes Astro once. The prior generated check invoked two isolated test builds and one final build. The former exact Fieldwork title/description, language, navigation, main landmark, no islands/scripts/forms, compiled responsive images, static asset, dual-origin SEO, env-priority, no-binding and built Worker `/health` assertions now live together in Platform `website-acceptance.test.ts` (two actual build/Miniflare cases). Hosted browser/Live assertions stay with 504/490's existing Website/cloud and source/release owners; no hosted result is claimed here. Registry parity and Git-identity tests keep source and catalog bytes exact.
+- AC2 failure rows: disposable edited Project fixture with changed identity, form and script passed Astro check and both Node tests; a real `number = "bad"` error made Astro check exit nonzero with its type diagnostic. Platform acceptance's two cases passed for both public and absent origin, including built `/health`; registry parity passed 10/10 and catches a stale bundle. Local native development acceptance passed on the then-current bundle and is being rerun on the final digest. No ambiguous effect was replayed; isolated build/Miniflare fixtures dispose in `finally`.
+- AC3: no authorization, source generation/fencing, public bounds, error redaction or production build path changed. `templateSource` still selects exact `(versionId, sourceRef)` pairs, and the additive catalog migration preserves Website v1 for existing Projects while activating v2 for new ones. The migration/catalog integration case passed against local PostgreSQL. No provider binding or credential was added.
+- AC5: removed the generated `build.test.mjs` and its source link, replaced stale check/build and database guide instructions, and updated `docs/app-standard.md` and `docs/testing.md`. The v1 artifact remains immutable for existing descriptors. The v2 artifact is serialized from the authoring manifest with unchanged binary/lockfile bytes; the registry parity and deterministic Git-identity tests verify drift. No package upgrade, preview API or extra deployment build was introduced.
+- Research: pinned Astro 6.4.8 / Cloudflare adapter 13.7.0 `prerender=false` and compile image mode match the [official adapter guide](https://docs.astro.build/en/guides/integrations-guide/cloudflare/); pinned Wrangler 4.147.0 supplies Miniflare 5.20261001.0-alpha, whose [official `dispatchFetch` contract](https://developers.cloudflare.com/workers/testing/miniflare/core/fetch/) supports local Worker request proof. The observed build/dispatch proves local output and local `/health`, not a hosted revision or development-runtime health. Native `workspace.ensure` plus local fetch owns that separate local proof; 504 owns hosted proof. A request/DO lifetime does not settle a development process or deployment, so this task adds no replay or timeout-based success inference.
+- Design review: generated package scripts own only developer commands; Project route tests assert current application behavior; Platform acceptance owns immutable starter certification; registry/migration own version selection; deployment keeps its exact pinned build. The two origin cases require distinct builds, while each case reuses its output for SEO/assets/Worker assertions. Every temporary build/Miniflare instance is cleaned in `finally`; native fixture cleanup reported zero owned containers. No new trust, retry, bounds or configuration policy was introduced. The 40-second Vitest case timeout bounds the known local Astro build plus Miniflare startup (observed roughly 9 seconds/case); it does not alter the 120-second product command policy.
+- Focused checks: exact `corepack pnpm --dir templates/website check` passed Astro diagnostics 0/0/0 and two Node tests; explicit `corepack pnpm --dir templates/website build` passed; Platform registry 10/10 and build acceptance 2/2 passed; local migration 1/1 passed; `corepack pnpm check:static` passed; Platform TypeScript `tsc --noEmit` passed. Final digest is `website/2/sha256:c761d283e30c5a47888bac1836269ef8c8808e94d4c14e503c709bf627a6397d`, Git SHA `fcd0df1760148d4f0408841e4dea9c7d9108fbac`. Final-digest native Website test passed 1/1 in 64.75 seconds, with 3 owned creations and zero residue on image `sha256:b48834f96878957294b11885eedc5b8118796598fa5267f7b949b50fac163246`. The first forced root gate passed 31/32 tasks with zero cache, then `docs:check` rejected this record's noncanonical interim `Status: in progress`. After fixing metadata and regenerating the queue, fresh `corepack pnpm check --force --summarize` passed 32/32 tasks with zero cached; it rediscovered both Website build acceptance cases and the migration case. Rootless Docker's local PostgreSQL start hit an already-bound port 5432; the existing local PostgreSQL endpoint passed migration proof without altering that listener. The failed rootless setup's exact created container, empty network and new volume were removed after the gate.
+- External proof: task 504 owns hosted Website/runtime execution and recovery, 490 owns source/release acceptance, and 434 owns its separate named-host scenario. No cloud test, remote migration, deployment or reset was run.
+- Open questions: none. Optional follow-ups: none required. Delivery and final-gate result are recorded by the final report after verification.
