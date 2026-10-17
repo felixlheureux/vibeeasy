@@ -1,5 +1,7 @@
 # VibeEasy Platform
 
+**Development cancelled 2026-10-17.** See [shutdown status](docs/decommission.md). The repository is retained for historical evidence; the [task queue](tasks/README.md) admits no further work.
+
 VibeEasy is an agent-first application development platform. Users and agents work with **Projects**; each Project owns managed source, a development workspace, local application/runtime state, checkpoints, deployments, and related provider resources. The software produced by a Project is the generated/customer **application**.
 
 Canonical terminology is defined in [`docs/project-vocabulary.md`](docs/project-vocabulary.md):
@@ -44,7 +46,7 @@ Read [AGENTS.md](AGENTS.md), then follow the [documentation boot sequence](docs/
 
 ## Current work
 
-[tasks/README.md](tasks/README.md) is the only execution queue and current admission record. The [backend simplification plan](tasks/514-backend-simplification-plan.md) links the approved runtime/source/database redesign and its acceptance owners. Plans describe future changes; [architecture.md](docs/architecture.md) describes the current implementation. Git publication, local acceptance and cloud rollout remain separate facts.
+[tasks/README.md](tasks/README.md) is the execution queue and currently admits no work. Former plans and [architecture.md](docs/architecture.md) are retained as historical references. [Shutdown status](docs/decommission.md) records completed and pending resource closure.
 
 ## Debugging and validation cadence
 

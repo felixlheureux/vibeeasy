@@ -1,5 +1,7 @@
 # Documentation contract
 
+**Development cancelled 2026-10-17.** The [shutdown status](decommission.md) supersedes deployment and active-work descriptions below. Other domain documents remain historical implementation references.
+
 Start here after [AGENTS.md](../AGENTS.md). This index routes readers to authoritative owners; it does not repeat their architecture, task status or implementation history.
 
 ## 90-second agent boot sequence
@@ -18,6 +20,7 @@ Each row owns a different kind of information. Read and update the owner wheneve
 | Owner | Read/update for |
 | --- | --- |
 | [AGENTS.md](../AGENTS.md) | Repository-wide engineering, trust, verification and change rules |
+| [decommission.md](decommission.md) | Cancelled development, Cloudflare teardown evidence, and remaining billing/domain/provider actions |
 | This index | Documentation ownership, reading routes and drift handling |
 | [project-vocabulary.md](project-vocabulary.md) | Project/application/Workspace identity, naming and canonical source root |
 | [architecture.md](architecture.md) | Current runtime topology, state ownership, supported stack, auth/source/release/serving boundaries and recovery |

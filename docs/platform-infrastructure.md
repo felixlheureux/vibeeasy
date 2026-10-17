@@ -1,5 +1,7 @@
 # Platform infrastructure ownership
 
+**Historical infrastructure reference.** The VibeEasy Cloudflare resources described below were removed on 2026-10-17. See [shutdown status](decommission.md) for exact teardown evidence and remaining billing/domain actions.
+
 OpenTofu owns **long-lived VibeEasy platform infrastructure**. Runtime product code owns dynamic Project/application resources through provider APIs/SDKs where required.
 
 For domain terminology, [`project-vocabulary.md`](project-vocabulary.md) is authoritative.

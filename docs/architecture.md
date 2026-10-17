@@ -1,5 +1,7 @@
 # VibeEasy architecture
 
+**Historical implementation reference.** Development was cancelled and the Cloudflare runtime was removed on 2026-10-17. See [shutdown status](decommission.md). This document describes the former implementation and does not authorize deployment or queued work.
+
 VibeEasy provides an agent-first remote development environment, source durability, deployment and application runtime. Users bring their own agent/model/provider; VibeEasy does not provide or pay for model inference. Humans retain ownership of Projects, approvals, billing, domains, integrations and oversight.
 
 ## Planned backend simplification
