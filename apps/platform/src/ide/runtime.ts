@@ -7,6 +7,7 @@ import type {
   SourceBackupReceipt,
   SourceBackupRecord,
 } from "../development-source-backups/record.js";
+import type { CommandInspection } from "../sandbox/native-io.js";
 import type { IOperationDeadline } from "./operation-deadline.js";
 export interface DevelopmentDbRecovery {
   restore(
@@ -74,6 +75,29 @@ export interface WorkspaceState {
 }
 
 export interface WorkspaceRuntime {
+  startExec(
+    projectId: string,
+    source: WorkspaceSource,
+    argv: [string, ...string[]],
+    executionId: string,
+    limits: {
+      deadlineMs: number;
+      commandTimeoutMs: number;
+      maxOutputBytes: number;
+      headroomMs: number;
+    },
+  ): Promise<CommandInspection>;
+  inspectExecution(
+    projectId: string,
+    executionId: string,
+    cursor: { stdoutCursor: number; stderrCursor: number },
+    waitMs: number,
+    signal?: AbortSignal,
+  ): Promise<CommandInspection>;
+  cancelExecution(
+    projectId: string,
+    executionId: string,
+  ): Promise<CommandInspection>;
   readImage(
     projectId: string,
     path: string,

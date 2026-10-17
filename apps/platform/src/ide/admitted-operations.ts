@@ -6,14 +6,20 @@ import {
 } from "@vibeeasy/config";
 import {
   DEFAULT_READ_LINES,
+  formatExecutionId,
   formatWorkspaceId,
   MAX_CODE_DIAGNOSTICS,
+  MAX_EXECUTION_CURSOR,
   MAX_FILE_BYTES,
   newUuidV7,
   type WorkspaceState as PublicWorkspaceState,
+  parseExecutionId,
   VerificationImagePathSchema,
   type WorkspaceEditResult,
   WorkspaceEnsureResultSchema,
+  type WorkspaceExecResult,
+  WorkspaceExecutionCancelInputSchema,
+  WorkspaceExecutionInspectInputSchema,
   type WorkspaceLogsResult,
   type WorkspaceProcessInfo,
   type WorkspaceTextSlice,
@@ -27,6 +33,7 @@ import type {
   AuthorizedProject,
   ProjectsService,
 } from "../projects/service.js";
+import type { CommandInspection } from "../sandbox/native-io.js";
 import type { CodeIntelligenceRuntime } from "./code-intelligence.js";
 import {
   type CheckpointLedgerCapability,
@@ -42,6 +49,34 @@ import type {
   WorkspaceState,
 } from "./runtime.js";
 import type { WorkspaceMutationControl } from "./workspace-admission-client.js";
+
+function publicExecution(
+  result: CommandInspection,
+  projectId: string,
+): WorkspaceExecResult {
+  return {
+    execution_id: formatExecutionId(result.executionId, projectId),
+    status: result.status,
+    command_status: result.commandStatus,
+    activity: result.activity,
+    exit_code: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    truncated: result.truncated,
+    execution_outcome: result.executionOutcome,
+    stdout_cursor: result.stdoutCursor,
+    stderr_cursor: result.stderrCursor,
+    output_failure: result.outputFailure,
+    ...(result.retryAfterMs ||
+    result.executionOutcome === "unknown" ||
+    result.status === "running" ||
+    result.status === "saturated" ||
+    result.status === "unavailable"
+      ? { retry_after_ms: result.retryAfterMs ?? 1_000 }
+      : {}),
+  };
+}
+
 import { WorkspaceSourceService } from "./workspace-source.js";
 import {
   observeWorkspaceState,
@@ -278,7 +313,7 @@ export class AdmittedIdeOperations {
   ): Promise<PublicWorkspaceState> {
     const project = await this.authorizedProject(principal, projectPublicId);
     const state = await this.runtime.inspect(project.id);
-    return observeWorkspaceStatus(state);
+    return observeWorkspaceStatus(state, project.id);
   }
 
   async ensure(
@@ -338,7 +373,9 @@ export class AdmittedIdeOperations {
       duration_ms: state.timings_ms?.ensure_total_ms,
     });
     await this.projects.touchAuthorizedActivity(principal, project, new Date());
-    return WorkspaceEnsureResultSchema.parse(observeWorkspaceState(state));
+    return WorkspaceEnsureResultSchema.parse(
+      observeWorkspaceState(state, project.id),
+    );
   }
 
   async checkpoint(
@@ -411,13 +448,22 @@ export class AdmittedIdeOperations {
         const started = Date.now();
         // Reserve a generation before the command can mutate source or lose its outcome.
         await control.advance();
-        const result = await this.runtime.exec(projectId, source, argv, {
-          deadlineMs:
-            started + this.runtimeConfig.operations.defaultOperationTimeoutMs,
-          commandTimeoutMs: this.runtimeConfig.workspace.commandTimeoutMs,
-          maxOutputBytes: this.quotaPolicy.workspace.maxOutputBytes,
-          headroomMs: this.runtimeConfig.operations.minOperationHeadroomMs,
-        });
+        const result = await this.runtime.startExec(
+          projectId,
+          source,
+          argv,
+          newUuidV7(),
+          {
+            deadlineMs:
+              started + this.runtimeConfig.operations.defaultOperationTimeoutMs,
+            commandTimeoutMs: this.runtimeConfig.workspace.commandTimeoutMs,
+            maxOutputBytes: Math.min(
+              this.quotaPolicy.workspace.maxOutputBytes,
+              MAX_EXECUTION_CURSOR,
+            ),
+            headroomMs: this.runtimeConfig.operations.minOperationHeadroomMs,
+          },
+        );
         this.telemetry
           ?.child({
             project_id: projectPublicId,
@@ -426,23 +472,85 @@ export class AdmittedIdeOperations {
           .info("workspace.exec", {
             executable: argv[0],
             duration_ms: Date.now() - started,
-            exit_code: result.exit_code,
+            exit_code: result.exitCode ?? undefined,
             outcome:
-              result.timed_out || result.execution_outcome === "unknown"
+              result.status !== "terminal" ||
+              result.executionOutcome === "unknown"
                 ? "unknown"
-                : result.exit_code === 0
+                : result.exitCode === 0
                   ? "succeeded"
                   : "failed",
           });
-        return {
-          ...result,
-          execution_outcome:
-            result.timed_out || result.execution_outcome === "unknown"
-              ? ("unknown" as const)
-              : result.execution_outcome,
-        };
+        return publicExecution(result, projectId);
       },
       source,
+    );
+  }
+
+  async inspectExecution(
+    principal: Principal,
+    projectPublicId: string,
+    executionId: string,
+    stdoutCursor = 0,
+    stderrCursor = 0,
+    waitMs = 1_000,
+    signal?: AbortSignal,
+  ): Promise<WorkspaceExecResult> {
+    const parsed = WorkspaceExecutionInspectInputSchema.safeParse({
+      project_id: projectPublicId,
+      execution_id: executionId,
+      stdout_cursor: stdoutCursor,
+      stderr_cursor: stderrCursor,
+      wait_ms: waitMs,
+    });
+    if (!parsed.success) throw new VibeEasyError("request.validation_failed");
+    const project = await this.authorizedProject(principal, projectPublicId);
+    try {
+      return publicExecution(
+        await this.runtime.inspectExecution(
+          project.id,
+          parseExecutionId(executionId, project.id),
+          { stdoutCursor, stderrCursor },
+          waitMs,
+          signal,
+        ),
+        project.id,
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === "Execution belongs to another Project"
+      )
+        throw new VibeEasyError("project.not_found");
+      if (
+        error instanceof Error &&
+        error.message === "Native execution identity unavailable"
+      )
+        throw new VibeEasyError("workspace.unavailable", { cause: error });
+      throw error;
+    }
+  }
+
+  async cancelExecution(
+    principal: Principal,
+    projectPublicId: string,
+    executionId: string,
+  ): Promise<WorkspaceExecResult> {
+    const parsed = WorkspaceExecutionCancelInputSchema.safeParse({
+      project_id: projectPublicId,
+      execution_id: executionId,
+    });
+    if (!parsed.success) throw new VibeEasyError("request.validation_failed");
+    const project = await this.authorizedProject(principal, projectPublicId);
+    let nativeId: string;
+    try {
+      nativeId = parseExecutionId(executionId, project.id);
+    } catch {
+      throw new VibeEasyError("project.not_found");
+    }
+    return publicExecution(
+      await this.runtime.cancelExecution(project.id, nativeId),
+      project.id,
     );
   }
 
@@ -726,13 +834,32 @@ export class AdmittedIdeOperations {
   async processes(
     principal: Principal,
     projectPublicId: string,
-  ): Promise<WorkspaceProcessInfo[]> {
+  ): Promise<{
+    processes: WorkspaceProcessInfo[];
+    last_execution?: PublicWorkspaceState["last_execution"];
+  }> {
     const project = await this.authorizedProject(principal, projectPublicId);
-    const raw = await this.runtime.processes(project.id);
-    return raw.map((p) => ({
-      state: p.state,
-      command: Array.isArray(p.command) ? p.command : [p.command],
-      cwd: p.cwd ?? "/workspace/project",
-    }));
+    const [raw, state] = await Promise.all([
+      this.runtime.processes(project.id),
+      this.runtime.inspect(project.id),
+    ]);
+    return {
+      processes: raw.map((p) => ({
+        state: p.state,
+        command: Array.isArray(p.command) ? p.command : [p.command],
+        cwd: p.cwd ?? "/workspace/project",
+      })),
+      ...(state.last_execution
+        ? {
+            last_execution: {
+              ...state.last_execution,
+              execution_id: formatExecutionId(
+                state.last_execution.execution_id,
+                project.id,
+              ),
+            },
+          }
+        : {}),
+    };
   }
 }

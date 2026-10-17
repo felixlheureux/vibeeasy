@@ -211,7 +211,7 @@ describe("real-cloud code intelligence", () => {
         });
         expect(result).toMatchObject({
           exit_code: 0,
-          timed_out: false,
+          command_status: "exited",
           execution_outcome: "completed",
         });
         expect(typeof result.stdout).toBe("string");
@@ -295,7 +295,7 @@ console.log(JSON.stringify({token: record.token, generation: record.generation})
           }),
         ).toMatchObject({
           exit_code: 0,
-          timed_out: false,
+          command_status: "exited",
           execution_outcome: "completed",
         });
       }

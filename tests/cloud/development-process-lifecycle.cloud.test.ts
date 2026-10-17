@@ -167,7 +167,7 @@ describe("real-development process lifecycle", () => {
           }
           expect(result).toMatchObject({
             exit_code: 0,
-            timed_out: false,
+            command_status: "exited",
             execution_outcome: "completed",
             truncated: false,
           });

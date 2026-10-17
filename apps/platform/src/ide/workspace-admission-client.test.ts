@@ -1,3 +1,4 @@
+import { formatExecutionId } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { VibeEasyError } from "../errors.js";
 import { withWorkspaceMutation } from "./workspace-admission-client.js";
@@ -93,6 +94,7 @@ describe("one-shot workspace submission", () => {
 
   it("reports the exact current operation after one busy admission attempt", async () => {
     const { active, stub, namespace } = fixture();
+    const projectId = crypto.randomUUID();
     active.executionId = crypto.randomUUID();
     stub.claimWorkspaceMutation.mockResolvedValue({
       status: "busy",
@@ -101,14 +103,14 @@ describe("one-shot workspace submission", () => {
     await expect(
       withWorkspaceMutation(
         namespace as never,
-        crypto.randomUUID(),
+        projectId,
         async () => "unexpected",
       ),
     ).rejects.toMatchObject({
       code: "workspace.mutation_busy",
       safeDetails: {
         operation_id: active.operationId,
-        execution_id: active.executionId,
+        execution_id: formatExecutionId(active.executionId, projectId),
         retry_after_ms: 1000,
       },
     });

@@ -137,7 +137,7 @@ describe("dashboard canonical Project source and Live", () => {
               command: argv.slice(0, 2),
               outcome: result.execution_outcome,
               exitCode: result.exit_code,
-              timedOut: result.timed_out,
+              commandStatus: result.command_status,
               truncated: result.truncated,
               output: boundLogTail(
                 redactSecrets(

@@ -93,7 +93,65 @@ export class CloudMcpClient {
         `PRODUCT: MCP tool ${name} returned no structured object`,
       );
     }
-    return value as JsonObject;
+    if (name !== "workspace.exec") return value as JsonObject;
+    // The cloud fixture asks for terminal command evidence explicitly. A short
+    // start response is a receipt, never permission to submit the argv again.
+    let observation = value as JsonObject;
+    const executionId = observation.execution_id;
+    const projectId = args.project_id;
+    if (typeof executionId !== "string" || typeof projectId !== "string")
+      return observation;
+    let stdout = String(observation.stdout ?? "");
+    let stderr = String(observation.stderr ?? "");
+    let truncated = observation.truncated === true;
+    let outputFailure = observation.output_failure === true;
+    let delayMs = 1_000;
+    const deadlineMs =
+      Date.now() + DEFAULT_RUNTIME_CONFIG.workspace.commandTimeoutMs + 30_000;
+    while (
+      (observation.status === "running" ||
+        observation.status === "saturated") &&
+      Date.now() < deadlineMs
+    ) {
+      if (observation.status === "saturated")
+        await new Promise((resolve) =>
+          setTimeout(resolve, Number(observation.retry_after_ms ?? delayMs)),
+        );
+      const previous = observation;
+      const next = await this.callToolResult("workspace.execution.inspect", {
+        project_id: projectId,
+        execution_id: executionId,
+        stdout_cursor: Number(observation.stdout_cursor ?? 0),
+        stderr_cursor: Number(observation.stderr_cursor ?? 0),
+        wait_ms: delayMs,
+      });
+      if (
+        !next.structuredContent ||
+        typeof next.structuredContent !== "object" ||
+        Array.isArray(next.structuredContent)
+      )
+        throw new Error(
+          "PRODUCT: command inspection returned no structured result",
+        );
+      observation = next.structuredContent as JsonObject;
+      stdout += String(observation.stdout ?? "");
+      stderr += String(observation.stderr ?? "");
+      truncated ||= observation.truncated === true;
+      outputFailure ||= observation.output_failure === true;
+      const changed =
+        observation.stdout_cursor !== previous.stdout_cursor ||
+        observation.stderr_cursor !== previous.stderr_cursor ||
+        observation.command_status !== previous.command_status ||
+        observation.status !== previous.status;
+      delayMs = changed ? 1_000 : Math.min(delayMs * 2, 10_000);
+    }
+    return {
+      ...observation,
+      stdout,
+      stderr,
+      truncated,
+      output_failure: outputFailure,
+    };
   }
 
   async callToolResult(name: string, args: JsonObject) {

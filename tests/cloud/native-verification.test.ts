@@ -13,7 +13,7 @@ it("preserves the verification failure when exact owned cleanup also fails witho
       return {
         execution_outcome: "completed",
         exit_code: 0,
-        timed_out: false,
+        command_status: "exited",
         truncated: false,
         stdout: "run-fixture/result.png",
         stderr: "",

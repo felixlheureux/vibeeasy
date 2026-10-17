@@ -19,7 +19,7 @@ export async function verifyNativeScript(
   expect(result, phase).toMatchObject({
     execution_outcome: "completed",
     exit_code: 0,
-    timed_out: false,
+    command_status: "exited",
     truncated: false,
   });
   const lines = String(result.stdout).trim().split("\n");

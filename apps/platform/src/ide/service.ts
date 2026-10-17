@@ -84,6 +84,12 @@ export class HeadlessIdeService {
     publicId: string,
     action: (operations: AdmittedIdeOperations) => Promise<T>,
   ) {
+    await this.withDatabase(async ({ projects }) => {
+      await projects.getAuthorizedProject(
+        { userId: principal.userId },
+        publicId,
+      );
+    });
     const result = await action(this.createOperations(this.admission));
     await this.withDatabase(async ({ projects }) => {
       await projects.getAuthorizedProject(
@@ -144,6 +150,45 @@ export class HeadlessIdeService {
       (operations) => operations.exec(...args),
       true,
       "exec",
+    );
+  }
+
+  private async authorizedExecution<T>(
+    principal: Principal,
+    publicId: string,
+    action: (operations: AdmittedIdeOperations) => Promise<T>,
+  ): Promise<T> {
+    const identity = { userId: principal.userId };
+    const expectedId = await this.withDatabase(
+      async ({ projects }) =>
+        (await projects.getAuthorizedProject(identity, publicId)).id,
+    );
+    const result = await action(this.createOperations(this.admission));
+    await this.withDatabase(async ({ projects }) => {
+      if (
+        (await projects.getAuthorizedProject(identity, publicId)).id !==
+        expectedId
+      )
+        throw new VibeEasyError("project.not_found");
+    });
+    return result;
+  }
+
+  inspectExecution(
+    ...args: Parameters<AdmittedIdeOperations["inspectExecution"]>
+  ) {
+    args[0] = { userId: args[0].userId };
+    return this.authorizedExecution(args[0], args[1], (operations) =>
+      operations.inspectExecution(...args),
+    );
+  }
+
+  cancelExecution(
+    ...args: Parameters<AdmittedIdeOperations["cancelExecution"]>
+  ) {
+    args[0] = { userId: args[0].userId };
+    return this.authorizedExecution(args[0], args[1], (operations) =>
+      operations.cancelExecution(...args),
     );
   }
 

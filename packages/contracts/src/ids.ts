@@ -9,6 +9,7 @@ export type WorkspaceId = Brand<string, "WorkspaceId">;
 export type DeploymentId = Brand<string, "DeploymentId">;
 export type UserId = Brand<string, "UserId">;
 export type RequestId = Brand<string, "RequestId">;
+export type ExecutionId = Brand<string, "ExecutionId">;
 
 // Internal branded UUIDs
 export type ProjectInternalId = Brand<string, "ProjectInternalId">;
@@ -22,6 +23,7 @@ export const prefix = {
   project: "prj_",
   deployment: "dep_",
   request: "req_",
+  execution: "exe_",
 } as const;
 
 export type ResourceType = keyof typeof prefix;
@@ -96,6 +98,28 @@ export function parseWorkspaceId(value: string): WorkspaceInternalId {
 
 export function parseDeploymentId(value: string): DeploymentInternalId {
   return parseId("deployment", value) as DeploymentInternalId;
+}
+
+export function parseExecutionId(
+  value: string,
+  expectedProjectId?: string,
+): string {
+  const match = /^exe_([0-9a-z]{26})_([0-9a-z]{26})$/.exec(value);
+  if (!match) throw new Error("Invalid execution ID prefix");
+  const projectId = decodeId(match[1] ?? "");
+  const uuid = decodeId(match[2] ?? "");
+  if (expectedProjectId && projectId !== expectedProjectId)
+    throw new Error("Execution belongs to another Project");
+  if (formatExecutionId(uuid, projectId) !== value)
+    throw new Error("Execution ID must use canonical encoding");
+  return uuid;
+}
+
+export function formatExecutionId(
+  uuid: string,
+  projectId: string,
+): ExecutionId {
+  return `exe_${encodeId(projectId)}_${encodeId(uuid)}` as ExecutionId;
 }
 
 export function parseUserId(value: string): UserInternalId {

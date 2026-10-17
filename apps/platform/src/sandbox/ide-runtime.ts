@@ -24,11 +24,21 @@ import {
 } from "./files.js";
 import { captureNativeOrigin } from "./native-error.js";
 import {
+  commandInspectionSchema,
+  executionEnvironment,
+  PROJECT_DIR,
+} from "./native-io.js";
+import {
   getDevServerLogs,
   runCommand,
   type WorkingAppAuth,
 } from "./processes.js";
-import { getProjectSandbox, type ProjectSandboxStub } from "./runtime.js";
+import {
+  cancelProjectCommand,
+  getProjectSandbox,
+  type ProjectSandboxStub,
+  waitForProjectCommand,
+} from "./runtime.js";
 import { verificationImage } from "./verification-image.js";
 import { type EnsurePhase, WorkspaceManager } from "./workspace.js";
 
@@ -441,6 +451,97 @@ export class CloudflareWorkspaceRuntime
         project_id: projectId,
       });
     }
+  }
+
+  async startExec(
+    projectId: string,
+    source: WorkspaceSource,
+    argv: [string, ...string[]],
+    executionId: string,
+    limits: {
+      deadlineMs: number;
+      commandTimeoutMs: number;
+      maxOutputBytes: number;
+      headroomMs: number;
+    },
+  ) {
+    try {
+      const sandbox = this.sandbox(projectId);
+      const deadline = OperationDeadline.fromDeadline(
+        limits.deadlineMs,
+        this.runtimeConfig.operations,
+      );
+      await this.workspace.prepare(sandbox, source, {
+        dependencies: true,
+        deadline,
+        restoreDevelopmentDb: this.restore(projectId),
+      });
+      deadline.ensureHeadroom(limits.headroomMs + 1);
+      const deadlineMs = Math.min(
+        Date.now() + limits.commandTimeoutMs,
+        deadline.deadlineMs - limits.headroomMs,
+      );
+      return commandInspectionSchema.parse(
+        await sandbox.startCommand(
+          {
+            argv,
+            cwd: PROJECT_DIR,
+            env: executionEnvironment(),
+            deadlineMs,
+            maxOutputBytes: limits.maxOutputBytes,
+          },
+          executionId,
+        ),
+      );
+    } catch (error) {
+      const targetError =
+        classifySandboxFailure(error).kind === "outcome_unknown"
+          ? new VibeEasyError("execution.outcome_unknown", { cause: error })
+          : error;
+      throw enrichError(targetError, {
+        provider: "cloudflare",
+        provider_operation: "sandbox.startCommand",
+        phase: "workspace_exec",
+        project_id: projectId,
+      });
+    }
+  }
+
+  async inspectExecution(
+    projectId: string,
+    executionId: string,
+    cursor: { stdoutCursor: number; stderrCursor: number },
+    waitMs: number,
+    signal?: AbortSignal,
+  ) {
+    const deadlineMs =
+      Date.now() + this.runtimeConfig.workspace.commandInspectionWaitMs + 5_000;
+    return waitMs === 0
+      ? commandInspectionSchema.parse(
+          await this.sandbox(projectId).inspectCommand(
+            executionId,
+            cursor,
+            deadlineMs,
+          ),
+        )
+      : waitForProjectCommand(
+          this.env,
+          projectId,
+          executionId,
+          cursor,
+          waitMs,
+          deadlineMs,
+          signal,
+        );
+  }
+
+  cancelExecution(projectId: string, executionId: string) {
+    return cancelProjectCommand(
+      this.env,
+      projectId,
+      executionId,
+      Date.now() + this.runtimeConfig.workspace.commandInspectionWaitMs + 5_000,
+    );
   }
 
   async readImage(projectId: string, path: string) {

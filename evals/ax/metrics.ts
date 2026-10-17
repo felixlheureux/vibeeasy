@@ -10,13 +10,18 @@ const INSPECTION_TOOLS = new Set([
   "workspace.status",
   "workspace.logs",
   "workspace.processes",
+  "workspace.execution.inspect",
   "workspace.list",
   "projects.list",
   "projects.search",
   "projects.inspect",
 ]);
 
-const INSPECT_FIRST_TOOLS = new Set(["workspace.edit", "workspace.exec"]);
+const INSPECT_FIRST_TOOLS = new Set([
+  "workspace.edit",
+  "workspace.exec",
+  "workspace.execution.cancel",
+]);
 
 export class MetricCollector {
   private toolCalls: AxToolCallRecord[] = [];

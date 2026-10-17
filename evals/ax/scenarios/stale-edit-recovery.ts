@@ -83,7 +83,7 @@ export const staleEditRecoveryScenario: AxScenario = {
       });
       if (
         unknown.structuredContent?.execution_outcome !== "unknown" ||
-        !String(unknown.content[0]?.text).includes("outcome unknown")
+        !String(unknown.content[0]?.text).includes("execution_outcome: unknown")
       )
         throw new Error("Command uncertainty was lost");
       const observed = await agent.callTool("workspace.read", {

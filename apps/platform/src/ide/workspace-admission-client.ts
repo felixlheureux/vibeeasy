@@ -1,3 +1,4 @@
+import { formatExecutionId } from "@vibeeasy/contracts";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { captureNativeOrigin } from "../sandbox/native-error.js";
@@ -33,7 +34,12 @@ export async function withWorkspaceMutation<T>(
       details: {
         operation_id: admitted.owner.operationId,
         ...(admitted.owner.executionId
-          ? { execution_id: admitted.owner.executionId }
+          ? {
+              execution_id: formatExecutionId(
+                admitted.owner.executionId,
+                projectId,
+              ),
+            }
           : {}),
         retry_after_ms: 1_000,
       },

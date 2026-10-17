@@ -1,4 +1,3 @@
-import { WorkspaceExecResultSchema } from "@vibeeasy/contracts";
 import { expect } from "vitest";
 
 // A zero exit code can accompany an unknown execution. Setup may authorize
@@ -13,9 +12,11 @@ export function expectCompletedNativeCommand(reply: unknown): void {
   });
 }
 
-/** The IDE boundary removes native framing but preserves complete certainty. */
+/** The private synchronous native helper remains separate from public resumable exec. */
 export function expectCompletedCommandResult(reply: unknown): void {
-  WorkspaceExecResultSchema.strict().parse(reply);
+  expect(reply).not.toHaveProperty("kind");
+  expect(reply).toHaveProperty("stdout", expect.any(String));
+  expect(reply).toHaveProperty("stderr", expect.any(String));
   expect(reply, JSON.stringify(reply)).toMatchObject({
     exit_code: 0,
     timed_out: false,

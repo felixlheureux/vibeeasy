@@ -1,4 +1,5 @@
 import { resolveRuntimeConfig } from "@vibeeasy/config";
+import { formatExecutionId } from "@vibeeasy/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VibeEasyError } from "../errors.js";
 import { observeWorkspaceState } from "../ide/workspace-state.js";
@@ -186,6 +187,7 @@ describe("native prepared Project workspace", () => {
     } as never);
     const result = observeWorkspaceState(
       await new WorkspaceManager().inspect(runtime as never),
+      "019b0000-0000-7000-8000-000000000000",
     );
     expect(result).toMatchObject({
       workspace: { status: "ready" },
@@ -195,10 +197,19 @@ describe("native prepared Project workspace", () => {
         reason: "role_supervisor_command_unknown",
       },
       semantic_process: { status: "unknown", reason: "role_identity_unknown" },
-      command: { status: "active", execution_id: executionId },
+      command: {
+        status: "active",
+        execution_id: formatExecutionId(
+          executionId,
+          "019b0000-0000-7000-8000-000000000000",
+        ),
+      },
       observed_at: 123,
       last_execution: {
-        execution_id: executionId,
+        execution_id: formatExecutionId(
+          executionId,
+          "019b0000-0000-7000-8000-000000000000",
+        ),
         status: "running",
         activity: "active",
       },
@@ -1190,6 +1201,7 @@ it("retains actual running process evidence when prepared source is unavailable"
   expect(
     observeWorkspaceState(
       await new WorkspaceManager().inspect(runtime as never),
+      "019b0000-0000-7000-8000-000000000000",
     ),
   ).toMatchObject({
     workspace: { status: "unknown" },

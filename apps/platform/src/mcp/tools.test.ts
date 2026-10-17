@@ -4,12 +4,28 @@ import {
 } from "@modelcontextprotocol/client";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import {
+  formatExecutionId,
   MAX_CODE_DIAGNOSTIC_MESSAGE,
   MAX_CODE_DIAGNOSTICS,
   MAX_CODE_LOCATIONS,
   MAX_MCP_MODEL_TEXT_BYTES,
   MAX_OUTLINE_SYMBOLS,
 } from "@vibeeasy/contracts";
+
+const observedExecutionId = formatExecutionId(
+  "019b0000-0000-7000-8000-000000000001",
+  "019b0000-0000-7000-8000-000000000000",
+);
+const executionFields = {
+  execution_id: observedExecutionId,
+  status: "terminal" as const,
+  command_status: "exited",
+  activity: "settled" as const,
+  stdout_cursor: 0,
+  stderr_cursor: 0,
+  output_failure: false,
+};
+
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { FIXTURE_CREATION_CATALOG } from "../../../../evals/ax/fixtures.js";
@@ -231,9 +247,19 @@ const presentation = {
       "exit_code: 0",
       "build passed",
       "build warning",
-      "timed_out: false",
+      "command passed",
       "truncated: false",
     ],
+  },
+  "workspace.execution.inspect": {
+    category: "streams",
+    fields: ["execution_id", "status", "stdout", "stderr"],
+    values: [observedExecutionId, "command passed", "build passed"],
+  },
+  "workspace.execution.cancel": {
+    category: "status",
+    fields: ["execution_id", "status"],
+    values: [observedExecutionId, "terminal"],
   },
   "workspace.logs": {
     category: "streams",
@@ -437,10 +463,26 @@ describe("MCP domain adapters", () => {
           changed: true,
         }),
         exec: vi.fn().mockResolvedValue({
+          ...executionFields,
           exit_code: 0,
           stdout: "build passed",
           stderr: "build warning",
-          timed_out: false,
+          truncated: false,
+          execution_outcome: "completed",
+        }),
+        inspectExecution: vi.fn().mockResolvedValue({
+          ...executionFields,
+          exit_code: 0,
+          stdout: "build passed",
+          stderr: "",
+          truncated: false,
+          execution_outcome: "completed",
+        }),
+        cancelExecution: vi.fn().mockResolvedValue({
+          ...executionFields,
+          exit_code: 0,
+          stdout: "",
+          stderr: "",
           truncated: false,
           execution_outcome: "completed",
         }),
@@ -450,18 +492,20 @@ describe("MCP domain adapters", () => {
           truncated: false,
           status: "stopped",
         }),
-        processes: vi.fn().mockResolvedValue([
-          {
-            state: "stopped",
-            command: ["pnpm", "dev"],
-            cwd: "/workspace/project",
-          },
-          {
-            state: "running",
-            command: ["pnpm", "test"],
-            cwd: "/workspace/project",
-          },
-        ]),
+        processes: vi.fn().mockResolvedValue({
+          processes: [
+            {
+              state: "stopped",
+              command: ["pnpm", "dev"],
+              cwd: "/workspace/project",
+            },
+            {
+              state: "running",
+              command: ["pnpm", "test"],
+              cwd: "/workspace/project",
+            },
+          ],
+        }),
         checkpoint: vi.fn().mockResolvedValue({
           deployment: {
             deployment_id: "dep_01m39z16jyecrtbqaa3803s7gj",
@@ -686,6 +730,8 @@ describe("MCP domain adapters", () => {
           "workspace.edit",
           "workspace.ensure",
           "workspace.exec",
+          "workspace.execution.cancel",
+          "workspace.execution.inspect",
           "workspace.list",
           "workspace.logs",
           "workspace.processes",
@@ -742,7 +788,7 @@ describe("MCP domain adapters", () => {
             [
               "Playwright",
               "workspace.read_image",
-              "inspect state before replay",
+              "workspace.execution.inspect",
             ],
           ],
         ] as const) {
@@ -1113,6 +1159,14 @@ describe("MCP domain adapters", () => {
           "workspace.write": { ...file, content: "hello" },
           "workspace.edit": { ...file, old_text: "hello", new_text: "hi" },
           "workspace.exec": { ...selection, argv: ["pnpm", "test"] },
+          "workspace.execution.inspect": {
+            ...selection,
+            execution_id: observedExecutionId,
+          },
+          "workspace.execution.cancel": {
+            ...selection,
+            execution_id: observedExecutionId,
+          },
           "workspace.logs": selection,
           "workspace.processes": selection,
           "workspace.checkpoint": selection,
@@ -1457,10 +1511,10 @@ describe("MCP domain adapters", () => {
         truncated: false,
       }),
       exec: vi.fn().mockResolvedValue({
+        ...executionFields,
         exit_code: 0,
         stdout: "ok",
         stderr: "",
-        timed_out: false,
         truncated: false,
         execution_outcome: "completed",
       }),
@@ -1471,15 +1525,17 @@ describe("MCP domain adapters", () => {
         truncated: false,
         status: "running",
       }),
-      processes: vi.fn().mockResolvedValue([
-        {
-          id: "internal-process",
-          pid: 123,
-          state: "running",
-          command: ["pnpm", "dev"],
-          cwd: "/workspace/project",
-        },
-      ]),
+      processes: vi.fn().mockResolvedValue({
+        processes: [
+          {
+            id: "internal-process",
+            pid: 123,
+            state: "running",
+            command: ["pnpm", "dev"],
+            cwd: "/workspace/project",
+          },
+        ],
+      }),
       checkpoint: vi.fn().mockResolvedValue({
         commit_sha: "a".repeat(40),
         branch: "vibeeasy/dev",
@@ -1511,6 +1567,8 @@ describe("MCP domain adapters", () => {
         "workspace.edit",
         "workspace.ensure",
         "workspace.exec",
+        "workspace.execution.cancel",
+        "workspace.execution.inspect",
         "workspace.list",
         "workspace.logs",
         "workspace.processes",
@@ -1625,13 +1683,15 @@ describe("MCP domain adapters", () => {
         truncated: false,
         status: "running",
       }),
-      processes: vi.fn().mockResolvedValue([
-        {
-          state: "running",
-          command: ["pnpm", "dev"],
-          cwd: "/workspace/project",
-        },
-      ]),
+      processes: vi.fn().mockResolvedValue({
+        processes: [
+          {
+            state: "running",
+            command: ["pnpm", "dev"],
+            cwd: "/workspace/project",
+          },
+        ],
+      }),
       checkpoint: vi.fn().mockResolvedValue({
         commit_sha: "a".repeat(40),
         branch: "vibeeasy/dev",
@@ -1689,10 +1749,13 @@ describe("MCP domain adapters", () => {
   it("preserves unknown exec outcomes and marks exec non-idempotent", async () => {
     const { server, tools } = fakeServer();
     const result = {
+      ...executionFields,
+      status: "running" as const,
+      command_status: "unknown",
+      activity: "active" as const,
       exit_code: -1,
       stdout: "",
       stderr: "Command timed out",
-      timed_out: true,
       truncated: false,
       execution_outcome: "unknown" as const,
     };
@@ -1712,7 +1775,7 @@ describe("MCP domain adapters", () => {
     };
 
     expect(response.structuredContent).toEqual(result);
-    expect(response.content[0]?.text).toContain("outcome unknown");
+    expect(response.content[0]?.text).toContain("execution_outcome: unknown");
     expect(response.content[0]?.text).not.toContain("exited");
     expect(
       tools.get("workspace.exec")?.config.annotations?.idempotentHint,
@@ -1720,6 +1783,69 @@ describe("MCP domain adapters", () => {
     expect(tools.get("workspace.exec")?.config.description).toContain(
       "not exactly-once",
     );
+  });
+
+  it("renders a resumed nonzero command as failed in content-only MCP", async () => {
+    const { server, tools } = fakeServer();
+    const result = {
+      ...executionFields,
+      exit_code: 2,
+      stdout: "",
+      stderr: "test failed",
+      truncated: false,
+      execution_outcome: "completed" as const,
+    };
+    registerIdeMcpTools(
+      server,
+      { inspectExecution: vi.fn().mockResolvedValue(result) } as never,
+      { userId: "user-1" },
+      passthroughRunner([]),
+    );
+    const response = (await tools.get("workspace.execution.inspect")?.handler({
+      project_id: "prj_1",
+      execution_id: observedExecutionId,
+    } as never)) as {
+      content: { text: string }[];
+      structuredContent: unknown;
+    };
+    expect(response.content[0]?.text).toContain("command failed");
+    expect(response.content[0]?.text).toContain("exit_code: 2");
+    expect(response.content[0]?.text).toContain("test failed");
+    expect(response.structuredContent).toEqual(result);
+  });
+
+  it("does not call a timed-out command successful even if its observed exit is zero", async () => {
+    const { server, tools } = fakeServer();
+    const result = {
+      ...executionFields,
+      command_status: "timed_out",
+      exit_code: 0,
+      stdout: "",
+      stderr: "",
+      execution_outcome: "completed" as const,
+    };
+    registerIdeMcpTools(
+      server,
+      {
+        exec: vi.fn().mockResolvedValue(result),
+        inspectExecution: vi.fn().mockResolvedValue(result),
+      } as never,
+      { userId: "user-1" },
+      passthroughRunner([]),
+    );
+    for (const [name, input] of [
+      ["workspace.exec", { project_id: "prj_1", argv: ["sleep", "60"] }],
+      [
+        "workspace.execution.inspect",
+        { project_id: "prj_1", execution_id: observedExecutionId },
+      ],
+    ] as const) {
+      const response = (await tools.get(name)?.handler(input as never)) as {
+        content: { text: string }[];
+      };
+      expect(response.content[0]?.text).toContain("command failed");
+      expect(response.content[0]?.text).not.toContain("command passed");
+    }
   });
 
   it("renders ambiguous Project matches and lifecycle state without provider metadata", async () => {
@@ -1849,9 +1975,12 @@ describe("MCP domain adapters", () => {
       content: large,
     };
     const exec = {
+      ...executionFields,
+      status: "running" as const,
+      command_status: "unknown",
+      activity: "active" as const,
       execution_outcome: "unknown",
       exit_code: 0,
-      timed_out: true,
       truncated: false,
       stdout: large,
       stderr: "important failure",
@@ -1888,7 +2017,7 @@ describe("MCP domain adapters", () => {
         readText: vi.fn().mockResolvedValue(read),
         exec: vi.fn().mockResolvedValue(exec),
         logs: vi.fn().mockResolvedValue(logs),
-        processes: vi.fn().mockResolvedValue(processes),
+        processes: vi.fn().mockResolvedValue({ processes }),
         listFiles: vi.fn().mockResolvedValue(list),
       } as never,
       { userId: "user-1" },
@@ -1916,7 +2045,9 @@ describe("MCP domain adapters", () => {
     if (name === "workspace.exec") {
       expect(text).toContain("execution_outcome: unknown");
       expect(text).not.toContain("exit_code: 0");
-      expect(text).toContain("inspect before replay");
+      expect(text.toLowerCase()).toContain(
+        "inspect this execution before replay",
+      );
     }
     if (name === "workspace.read") {
       expect(text).toContain("Re-read from start_line: 5");
@@ -1936,10 +2067,10 @@ describe("MCP domain adapters", () => {
         content: "huge file content repeated thousands of times...",
       }),
       exec: vi.fn().mockResolvedValue({
+        ...executionFields,
         exit_code: 0,
         stdout: "very verbose build output line 1\nline 2\nline 3...",
         stderr: "",
-        timed_out: false,
         truncated: false,
         execution_outcome: "completed",
       }),
@@ -1976,7 +2107,7 @@ describe("MCP domain adapters", () => {
       structuredContent: unknown;
     };
     expect(exec.content[0]?.text).toContain(
-      "execution_outcome: completed; exit_code: 0; timed_out: false; truncated: false",
+      "execution_outcome: completed; exit_code: 0; command passed",
     );
     expect(exec.content[0]?.text).toContain("very verbose build output");
 

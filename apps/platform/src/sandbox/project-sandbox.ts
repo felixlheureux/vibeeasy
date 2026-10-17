@@ -1323,9 +1323,10 @@ export class ProjectSandbox extends DurableObject<Env> {
 
   /** Private binding-only wait transport; RPC does not carry disconnect signals. */
   async fetch(request: Request): Promise<Response> {
+    const path = new URL(request.url).pathname;
     if (
       request.method !== "POST" ||
-      new URL(request.url).pathname !== "/private/command-wait"
+      (path !== "/private/command-wait" && path !== "/private/command-cancel")
     )
       return new Response(null, { status: 404 });
     try {
@@ -1339,13 +1340,16 @@ export class ProjectSandbox extends DurableObject<Env> {
           deadlineMs: z.number().int().safe(),
         })
         .parse(JSON.parse(new TextDecoder().decode(bytes)));
-      const result = await this.waitCommand(
-        input.executionId,
-        input,
-        input.requestedMs,
-        input.deadlineMs,
-        request.signal,
-      );
+      const result =
+        path === "/private/command-cancel"
+          ? await this.cancelCommand(input.executionId, input, input.deadlineMs)
+          : await this.waitCommand(
+              input.executionId,
+              input,
+              input.requestedMs,
+              input.deadlineMs,
+              request.signal,
+            );
       return Response.json(result);
     } catch (error) {
       if (request.signal.aborted) return new Response(null, { status: 499 });

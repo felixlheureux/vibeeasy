@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { PublicDeploymentStatusSchema } from "./deployments.js";
-import { parseId } from "./ids.js";
+import { parseExecutionId, parseId } from "./ids.js";
 import { ProjectIdSchema } from "./projects.js";
 
 export const DEFAULT_READ_LINES = 500;
@@ -10,6 +10,15 @@ export const MAX_LIST_ENTRIES = 200;
 export const MAX_LIST_BYTES = 32 * 1024;
 
 export const MAX_FILE_BYTES = 1024 * 1024; // 1 MB
+
+export const WorkspaceExecutionIdSchema = z.string().refine((value) => {
+  try {
+    parseExecutionId(value);
+    return true;
+  } catch {
+    return false;
+  }
+}, "Invalid execution ID");
 
 export const WorkspaceStatusSchema = z.enum([
   "ready",
@@ -48,12 +57,12 @@ export const WorkspaceStateSchema = WorkspaceEnsureResultSchema.extend({
   }),
   command: z.object({
     status: z.enum(["idle", "active", "unknown"]),
-    execution_id: z.uuid().optional(),
+    execution_id: WorkspaceExecutionIdSchema.optional(),
     reason: z.string().max(80).optional(),
   }),
   last_execution: z
     .object({
-      execution_id: z.uuid(),
+      execution_id: WorkspaceExecutionIdSchema,
       status: z.enum([
         "running",
         "terminal",
@@ -228,14 +237,66 @@ export const WorkspaceExecInputSchema = z
 export type WorkspaceExecInput = z.infer<typeof WorkspaceExecInputSchema>;
 
 export const WorkspaceExecResultSchema = z.object({
-  exit_code: z.number(),
+  execution_id: z.string().refine((value) => {
+    try {
+      parseExecutionId(value);
+      return true;
+    } catch {
+      return false;
+    }
+  }),
+  status: z.enum(["running", "terminal", "unavailable", "saturated"]),
+  command_status: z.string().max(40),
+  activity: z.enum(["active", "settled", "unknown"]),
+  exit_code: z.number().int().nullable(),
   stdout: z.string(),
   stderr: z.string(),
-  timed_out: z.boolean(),
   truncated: z.boolean(),
   execution_outcome: z.enum(["completed", "unknown"]),
+  stdout_cursor: z.number().int().nonnegative(),
+  stderr_cursor: z.number().int().nonnegative(),
+  output_failure: z.boolean(),
+  retry_after_ms: z.number().int().positive().optional(),
 });
 export type WorkspaceExecResult = z.infer<typeof WorkspaceExecResultSchema>;
+
+export const MAX_EXECUTION_WAIT_MS = 30_000;
+export const MAX_EXECUTION_CURSOR = 1024 * 1024;
+export const WorkspaceExecutionInspectInputSchema = z.strictObject({
+  project_id: ProjectIdSchema,
+  execution_id: WorkspaceExecutionIdSchema,
+  stdout_cursor: z
+    .number()
+    .int()
+    .safe()
+    .min(0)
+    .max(MAX_EXECUTION_CURSOR)
+    .default(0),
+  stderr_cursor: z
+    .number()
+    .int()
+    .safe()
+    .min(0)
+    .max(MAX_EXECUTION_CURSOR)
+    .default(0),
+  wait_ms: z
+    .number()
+    .int()
+    .safe()
+    .min(0)
+    .max(MAX_EXECUTION_WAIT_MS)
+    .default(1_000),
+});
+export const WorkspaceExecutionCancelInputSchema = z.strictObject({
+  project_id: ProjectIdSchema,
+  execution_id: WorkspaceExecutionIdSchema,
+});
+export type WorkspaceExecutionInspectInput = z.infer<
+  typeof WorkspaceExecutionInspectInputSchema
+>;
+export type WorkspaceExecutionCancelInput = z.infer<
+  typeof WorkspaceExecutionCancelInputSchema
+>;
 
 export const WorkspaceLogsInputSchema = z.object({
   project_id: ProjectIdSchema,
@@ -266,6 +327,7 @@ export type WorkspaceProcessesInput = z.infer<
 
 export const WorkspaceProcessesResultSchema = z.object({
   processes: z.array(WorkspaceProcessInfoSchema),
+  last_execution: WorkspaceStateSchema.shape.last_execution,
 });
 export type WorkspaceProcessesResult = z.infer<
   typeof WorkspaceProcessesResultSchema

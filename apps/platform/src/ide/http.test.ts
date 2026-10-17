@@ -1,10 +1,12 @@
-import { formatProjectId } from "@vibeeasy/contracts";
+import { formatExecutionId, formatProjectId } from "@vibeeasy/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   session: { user: { id: "user-1" } } as { user: { id: string } } | null,
   ensure: vi.fn(),
   exec: vi.fn(),
+  inspectExecution: vi.fn(),
+  cancelExecution: vi.fn(),
   checkpoint: vi.fn(),
   readFile: vi.fn(),
   readImage: vi.fn(),
@@ -23,6 +25,8 @@ vi.mock("./service.js", () => ({
   HeadlessIdeService: class {
     ensure = mocks.ensure;
     exec = mocks.exec;
+    inspectExecution = mocks.inspectExecution;
+    cancelExecution = mocks.cancelExecution;
     checkpoint = mocks.checkpoint;
     readFile = mocks.readFile;
     readImage = mocks.readImage;
@@ -38,6 +42,19 @@ import { VibeEasyError } from "../errors.js";
 import app from "../index.js";
 
 const projectId = formatProjectId("019a1234-5678-7000-8000-000000000001");
+const executionId = formatExecutionId(
+  "019b0000-0000-7000-8000-000000000001",
+  "019a1234-5678-7000-8000-000000000001",
+);
+const executionFields = {
+  execution_id: executionId,
+  status: "terminal",
+  command_status: "exited",
+  activity: "settled",
+  stdout_cursor: 0,
+  stderr_cursor: 0,
+  output_failure: false,
+};
 const path = `/v1/projects/${projectId}/workspace`;
 const request = (suffix: string, init?: RequestInit) => {
   const headers = new Headers(init?.headers);
@@ -64,10 +81,27 @@ describe("workspace REST surface", () => {
     vi.clearAllMocks();
     mocks.session = { user: { id: "user-1" } };
     mocks.exec.mockResolvedValue({
+      ...executionFields,
       exit_code: 0,
       stdout: "ok",
       stderr: "",
-      timed_out: false,
+      truncated: false,
+      execution_outcome: "completed",
+    });
+    mocks.inspectExecution.mockResolvedValue({
+      ...executionFields,
+      exit_code: 0,
+      stdout: "ok",
+      stderr: "",
+      truncated: false,
+      execution_outcome: "completed",
+    });
+    mocks.cancelExecution.mockResolvedValue({
+      ...executionFields,
+      command_status: "cancelled",
+      exit_code: null,
+      stdout: "",
+      stderr: "",
       truncated: false,
       execution_outcome: "completed",
     });
@@ -91,13 +125,15 @@ describe("workspace REST surface", () => {
       truncated: false,
       status: "running",
     });
-    mocks.processes.mockResolvedValue([
-      {
-        state: "running",
-        command: ["pnpm"],
-        cwd: "/workspace/project",
-      },
-    ]);
+    mocks.processes.mockResolvedValue({
+      processes: [
+        {
+          state: "running",
+          command: ["pnpm"],
+          cwd: "/workspace/project",
+        },
+      ],
+    });
   });
 
   it.each([
@@ -291,10 +327,13 @@ describe("workspace REST surface", () => {
 
   it("returns an explicit unknown execution outcome after timeout", async () => {
     mocks.exec.mockResolvedValueOnce({
-      exit_code: -1,
+      ...executionFields,
+      status: "running",
+      command_status: "unknown",
+      activity: "active",
+      exit_code: null,
       stdout: "",
       stderr: "Command timed out",
-      timed_out: true,
       truncated: false,
       execution_outcome: "unknown",
     });
@@ -305,9 +344,53 @@ describe("workspace REST surface", () => {
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
-      timed_out: true,
+      status: "running",
       execution_outcome: "unknown",
     });
+  });
+
+  it("uses the same execution selector for bounded inspect and cancel", async () => {
+    const inspect = await request(`/executions/${executionId}/inspect`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ wait_ms: 30_000, stdout_cursor: 1 }),
+    });
+    expect(inspect.status).toBe(200);
+    expect(await inspect.json()).toMatchObject({
+      execution_id: executionId,
+      stdout_cursor: 0,
+    });
+    expect(mocks.inspectExecution).toHaveBeenCalledWith(
+      { userId: "user-1" },
+      projectId,
+      executionId,
+      1,
+      0,
+      30_000,
+      expect.any(AbortSignal),
+    );
+    const cancel = await request(`/executions/${executionId}/cancel`, {
+      method: "POST",
+      body: "{}",
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(cancel.status).toBe(200);
+    expect(await cancel.json()).toMatchObject({
+      execution_id: executionId,
+      command_status: "cancelled",
+    });
+    expect(mocks.cancelExecution).toHaveBeenCalledWith(
+      { userId: "user-1" },
+      projectId,
+      executionId,
+    );
+    const invalid = await request(`/executions/${executionId}/inspect`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ wait_ms: 30_001 }),
+    });
+    expect(invalid.status).toBe(400);
+    expect(mocks.inspectExecution).toHaveBeenCalledTimes(1);
   });
 
   it("bounds file uploads even without a Content-Length header", async () => {

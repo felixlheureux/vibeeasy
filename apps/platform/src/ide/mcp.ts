@@ -16,6 +16,8 @@ import {
   WorkspaceEnsureResultSchema,
   WorkspaceExecInputSchema,
   WorkspaceExecResultSchema,
+  WorkspaceExecutionCancelInputSchema,
+  WorkspaceExecutionInspectInputSchema,
   WorkspaceImageResultSchema,
   WorkspaceListInputSchema,
   WorkspaceListResultSchema,
@@ -391,13 +393,71 @@ export function registerIdeMcpTools(
     {
       summary: (result) =>
         modelData(
-          `execution_outcome: ${result.execution_outcome}; ${result.execution_outcome === "completed" ? `exit_code: ${result.exit_code}` : "Command outcome unknown; inspect before replay; exit_code is not completion evidence"}; timed_out: ${result.timed_out}; truncated: ${result.truncated}.`,
+          `Execution ${result.execution_id}: ${result.status}; command_status: ${result.command_status}; execution_outcome: ${result.execution_outcome}; ${result.status === "terminal" && result.execution_outcome === "completed" ? `exit_code: ${result.exit_code}; ${result.command_status === "exited" && result.exit_code === 0 ? "command passed" : "command failed"}` : "Inspect this execution before replay; no command success is established"}; cursors: ${result.stdout_cursor}/${result.stderr_cursor}; retry_after_ms: ${result.retry_after_ms ?? 0}; truncated: ${result.truncated}; output_failure: ${result.output_failure}.`,
           [
             { label: "stdout", text: result.stdout },
             { label: "stderr", text: result.stderr },
           ],
           "Inspect relevant state or narrow future output; do not replay an unknown command to recover output. Processes cannot prove non-execution.",
         ),
+    },
+  );
+
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "workspace.execution.inspect",
+      description:
+        "Inspect one Project command by execution ID; optional bounded wait and output cursors. No relaunch.",
+      scope: "workspace:read",
+      inputSchema: WorkspaceExecutionInspectInputSchema,
+      outputSchema: WorkspaceExecResultSchema,
+      consequence: "READ",
+      retry: "safe",
+      bounded: true,
+    },
+    ({ project_id, execution_id, stdout_cursor, stderr_cursor, wait_ms }) =>
+      ide.inspectExecution(
+        actor,
+        project_id,
+        execution_id,
+        stdout_cursor,
+        stderr_cursor,
+        wait_ms,
+      ),
+    {
+      summary: (result) =>
+        modelData(
+          `Execution ${result.execution_id}: ${result.status}; command_status: ${result.command_status}; outcome: ${result.execution_outcome}; exit_code: ${result.exit_code ?? "unknown"}; ${result.status === "terminal" && result.command_status === "exited" && result.exit_code === 0 && result.execution_outcome === "completed" ? "command passed" : result.status === "terminal" && result.execution_outcome === "completed" ? "command failed" : "command not confirmed complete"}; cursors: ${result.stdout_cursor}/${result.stderr_cursor}; retry_after_ms: ${result.retry_after_ms ?? 0}; truncated: ${result.truncated}; output_failure: ${result.output_failure}.`,
+          [
+            { label: "stdout", text: result.stdout },
+            { label: "stderr", text: result.stderr },
+          ],
+          "Continue with returned cursors; never relaunch to recover output.",
+        ),
+    },
+  );
+
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "workspace.execution.cancel",
+      description:
+        "Cancel one exact Project command execution; inspect its resulting state.",
+      scope: "workspace:exec",
+      inputSchema: WorkspaceExecutionCancelInputSchema,
+      outputSchema: WorkspaceExecResultSchema,
+      consequence: "DEVELOPMENT_WRITE",
+      retry: "inspect_first",
+      bounded: true,
+    },
+    ({ project_id, execution_id }) =>
+      ide.cancelExecution(actor, project_id, execution_id),
+    {
+      summary: (result) =>
+        `Execution ${result.execution_id}: ${result.status}; command_status: ${result.command_status}; activity: ${result.activity}; inspect if settlement is unknown.`,
     },
   );
 
@@ -443,13 +503,11 @@ export function registerIdeMcpTools(
       retry: "safe",
       bounded: true,
     },
-    async ({ project_id }) => ({
-      processes: await ide.processes(actor, project_id),
-    }),
+    async ({ project_id }) => ide.processes(actor, project_id),
     {
       summary: (result) =>
         modelRows(
-          `${result.processes.length} observed process(es). Process absence cannot prove command non-execution.`,
+          `${result.processes.length} observed process(es). ${result.last_execution ? `Last execution ${result.last_execution.execution_id}: ${result.last_execution.status}.` : "No retained execution observation."} Process absence cannot prove command non-execution.`,
           (function* () {
             for (const process of result.processes)
               yield `- state: ${modelValue(process.state)}; cwd: ${modelValue(process.cwd)}; argv: ${process.command.map(modelValue).join(" ")}`;

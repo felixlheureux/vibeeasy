@@ -8,6 +8,9 @@ import {
   WorkspaceEnsureInputSchema,
   WorkspaceEnsureResultSchema,
   WorkspaceExecInputSchema,
+  WorkspaceExecResultSchema,
+  WorkspaceExecutionCancelInputSchema,
+  WorkspaceExecutionInspectInputSchema,
   WorkspaceListInputSchema,
   WorkspaceReadImageInputSchema,
   WorkspaceReadInputSchema,
@@ -56,6 +59,19 @@ async function boundedBody(request: Request): Promise<Uint8Array> {
   return bytes;
 }
 
+async function boundedJson(
+  request: Request,
+  empty: unknown = null,
+): Promise<unknown> {
+  const bytes = await boundedBody(request);
+  if (!bytes.byteLength) return empty;
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    validationFailed();
+  }
+}
+
 export function createIdeHttp(
   withIde: <T>(
     c: AppContext,
@@ -98,6 +114,60 @@ export function createIdeHttp(
     return c.json(result);
   });
 
+  app.post(
+    "/:projectId/workspace/executions/:executionId/inspect",
+    async (c) => {
+      const body = await boundedJson(c.req.raw, {});
+      const parsed = WorkspaceExecutionInspectInputSchema.safeParse(
+        typeof body === "object" && body !== null && !Array.isArray(body)
+          ? {
+              ...body,
+              project_id: c.req.param("projectId"),
+              execution_id: c.req.param("executionId"),
+            }
+          : null,
+      );
+      if (!parsed.success) validationFailed();
+      const result = await withIde(c, (service, actor) =>
+        service.inspectExecution(
+          actor,
+          parsed.data.project_id,
+          parsed.data.execution_id,
+          parsed.data.stdout_cursor,
+          parsed.data.stderr_cursor,
+          parsed.data.wait_ms,
+          c.req.raw.signal,
+        ),
+      );
+      return c.json(WorkspaceExecResultSchema.parse(result));
+    },
+  );
+
+  app.post(
+    "/:projectId/workspace/executions/:executionId/cancel",
+    async (c) => {
+      const body = await boundedJson(c.req.raw, {});
+      const parsed = WorkspaceExecutionCancelInputSchema.safeParse(
+        typeof body === "object" && body !== null && !Array.isArray(body)
+          ? {
+              ...body,
+              project_id: c.req.param("projectId"),
+              execution_id: c.req.param("executionId"),
+            }
+          : null,
+      );
+      if (!parsed.success) validationFailed();
+      const result = await withIde(c, (service, actor) =>
+        service.cancelExecution(
+          actor,
+          parsed.data.project_id,
+          parsed.data.execution_id,
+        ),
+      );
+      return c.json(WorkspaceExecResultSchema.parse(result));
+    },
+  );
+
   app.get("/:projectId/workspace", async (c) => {
     const result = await withIde(c, (service, actor) =>
       service.state(actor, c.req.param("projectId")),
@@ -133,7 +203,7 @@ export function createIdeHttp(
   });
 
   app.post("/:projectId/workspace/exec", async (c) => {
-    const body: unknown = await c.req.json().catch(() => null);
+    const body = await boundedJson(c.req.raw);
     const parsed = WorkspaceExecInputSchema.safeParse(
       typeof body === "object" && body !== null && !Array.isArray(body)
         ? { ...body, project_id: c.req.param("projectId") }
@@ -148,7 +218,7 @@ export function createIdeHttp(
         parsed.data.argv as [string, ...string[]],
       ),
     );
-    return c.json(result);
+    return c.json(WorkspaceExecResultSchema.parse(result));
   });
 
   app.post("/:projectId/workspace/checkpoint", async (c) => {
@@ -288,7 +358,7 @@ export function createIdeHttp(
     const processes = await withIde(c, (service, actor) =>
       service.processes(actor, c.req.param("projectId")),
     );
-    return c.json({ processes });
+    return c.json(processes);
   });
 
   return app;

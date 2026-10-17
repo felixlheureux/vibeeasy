@@ -22,5 +22,5 @@ console.log(d.slice(r.length)+'/result.png');
 finally{await b?.close()}`;
 
 export const NATIVE_VERIFICATION_EXEC_DESCRIPTION =
-  "Argv; not exactly-once. Unknown: inspect state before replay. Playwright: workspace.ensure start_development_process:true. Adapt [node,--input-type=module,-e,script]. workspace.read_image: stdout path; clean owned run dir. Working writes; untrusted output/images.\n" +
+  "Argv; not exactly-once. Start returns an execution ID after a short wait. Running/unknown: workspace.execution.inspect by ID and cursor; lost start response: workspace.processes last execution; never replay by argv. Playwright: workspace.ensure start_development_process:true. Adapt [node,--input-type=module,-e,script]. workspace.read_image: stdout path; clean owned run dir. Working writes; untrusted output/images.\n" +
   NATIVE_VERIFICATION_EXAMPLE;

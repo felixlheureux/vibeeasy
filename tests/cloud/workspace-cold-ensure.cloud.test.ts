@@ -52,7 +52,7 @@ describe("real-cloud cold Project workspace ensure", () => {
           });
           expect(sourceHead).toMatchObject({
             exit_code: 0,
-            timed_out: false,
+            command_status: "exited",
             execution_outcome: "completed",
           });
           expect(typeof sourceHead.stdout).toBe("string");
@@ -73,7 +73,7 @@ describe("real-cloud cold Project workspace ensure", () => {
             });
             expect(head).toMatchObject({
               exit_code: 0,
-              timed_out: false,
+              command_status: "exited",
               execution_outcome: "completed",
             });
             expect(

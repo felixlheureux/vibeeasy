@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [498](498-independent-workspace-observations.md)
 **Open questions:** none
@@ -91,15 +91,15 @@ Run shared-schema rejection and real supported MCP wire/content-only calls. No r
 
 ## Behavior and acceptance
 
-- [ ] AC1: REST/MCP start, inspect and cancel share a Project-scoped execution identity and bounded cursor output; a running result can be resumed and command failure is explicit without automatic relaunch. Every locked decision and named milestone remains required.
-- [ ] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
-- [ ] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
-- [ ] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
-- [ ] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
-- [ ] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
-- [ ] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+- [x] AC1: REST/MCP start, inspect and cancel share a Project-scoped execution identity and bounded cursor output; a running result can be resumed and command failure is explicit without automatic relaunch. Every locked decision and named milestone remains required.
+- [x] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
+- [x] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
+- [x] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
+- [x] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
+- [x] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
+- [x] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
 
-- [ ] AC8: Start/inspect use the canonical wait/cursor/retry policy with no hidden DO polling or replay; REST and MCP expose the same effective bounds and meaningful terminal/unknown results.
+- [x] AC8: Start/inspect use the canonical wait/cursor/retry policy with no hidden DO polling or replay; REST and MCP expose the same effective bounds and meaningful terminal/unknown results.
 
 | Request-budget scenario / AC8 | Required result | Proof boundary |
 | --- | --- | --- |
@@ -178,3 +178,25 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.
+
+### Local implementation record — 2026-10-17
+
+Candidate: `main` from `9d882b02` (`origin/main` at admission); no staged, unstaged, untracked or divergent task work at admission. Predecessor 498 was complete in the task and queue. This task changes only the command API, coupled consumers/tests and current documentation. No cloud service, hosted fixture, migration or deployment was changed.
+
+| Acceptance / failure case | Owner and local result | Remaining proof |
+| --- | --- | --- |
+| AC1, AC8: start, running receipt, bounded inspect and exact cancel through REST/MCP | Shared `WorkspaceExecResult` and input schemas, Project-qualified `exe_` ID, one `HeadlessIdeService`/`AdmittedIdeOperations` path, REST registry and MCP tools; `execution.test.ts`, `http.test.ts`, `tools.test.ts`, `model-text.test.ts`, contract tests and native lifecycle pass. Start calls native `startCommand` once. Inspection uses one DO fetch per call, without a server polling loop, and receives the native 495 wait/cursor cap. | 504 hosted two-request/cancel and 529 integrated request/duration acceptance. |
+| AC2: wait expiry, lost reply, nonzero/timeout, busy, foreign selector | Running/unknown returns the same execution ID and retry guidance; `workspace.processes` projects the last exact ID for lost-start reconciliation. No argv matching or automatic replay. Nonzero/timeout command status and exit are rendered as unsuccessful in both MCP content and structured results. Busy details contain the existing public ID. Foreign Project ID is denied before native inspect/cancel. Unit, HTTP/MCP, PostgreSQL and native checks pass. | 504 hosted lost-response, timeout and recovery journeys. |
+| AC3: trust, race, bounds | Project membership and scopes precede runtime use; inspect/cancel do not hydrate or mutate source. Existing native generation/ownership guard remains authoritative. Public wait accepts 0–30,000 ms, defaults to 1,000 ms; native effective maximum remains `RuntimeConfig.workspace.commandInspectionWaitMs` (10,000 ms by default) with deadline headroom. Cursors accept 0–1 MiB and actual output budget is enforced natively. Output remains bounded, errors preserve causes and public serialization uses existing redaction. Schema rejection, REST scope, Project isolation and native cases pass. | 529 method-count and held-duration comparison; 504 provider proof. |
+| AC4–AC5: callers and documentation | Existing synchronous command assertions were changed to explicit terminal `command_status`; cloud fixture inspection accumulates cursor output sequentially and doubles unchanged delay to 10,000 ms, with no replay. AX guard, client and fixture recognize the new tools and result. Obsolete public `timed_out` response was removed; native synchronous private test helper retains its separate result schema. Agent interface, architecture, code architecture and configuration now describe current behavior and name later owners. | Cloud test selectors are compile/local-fake evidence only. |
+| AC6–AC7: verification, cleanup and delivery | Focused shared contract, platform service/REST/MCP, workerd HTTP, PostgreSQL integration, AX/cloud-fake and native image tests passed. Fresh `corepack pnpm check --force --summarize` passed 32/32 tasks, zero cached, on the completed executable candidate; platform unit 668/668, PostgreSQL integration 521/521, root 390/390. Native fixture reported zero owned Docker residue. | 490 retains source/release acceptance; 504 retains hosted reliability; 529 retains integrated request budgets. |
+
+The installed `@cloudflare/sandbox@1.0.0`, Wrangler `4.147.0`, compatibility date `2026-09-21`, MCP server `2.0.0`, and local native image `sha256:b48834f96878957294b11885eedc5b8118796598fa5267f7b949b50fac163246` were inspected. Current official [Container API](https://developers.cloudflare.com/containers/api/durable-object-container/), [Sandbox background commands](https://developers.cloudflare.com/sandbox/commands/run-background-processes/), [command migration](https://developers.cloudflare.com/sandbox/sdk/migrate/commands/), [Sandbox lifetime](https://developers.cloudflare.com/sandbox/concepts/lifetime/), and [MCP tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) preserve the assumption: a started process can outlive its request and a later request cannot reuse a request-local process handle. Native receipt/namespace observation proves local settlement; a lost transport response or unknown external effect remains ambiguous. The public ID maps to that durable native receipt; cancellation targets it, not a PID. Local tests observe this implementation on the pinned image; provider and deployment guarantees are assigned to 504.
+
+Request accounting for this candidate: each inspection enters `ProjectSandbox` once via direct RPC for zero wait or once via `/private/command-wait` for a positive wait. The latter holds for at most the lower of requested 30,000 ms, configured 10,000 ms and remaining deadline minus 1,000 ms headroom; a longer held request is not counted as a cost saving. The native 495 observer cap of two returns saturated evidence with 1,000 ms retry guidance. The cloud test client has at most one outstanding inspect per execution, doubles unchanged delay from 1,000 to 10,000 ms, and stops on terminal/error or its command deadline. 529 owns measured integrated counts and held-duration acceptance; no hosted billing inference is made here.
+
+Design review: the public selector contains only an opaque native receipt UUID plus Project identity; membership is checked before decoding and before the native lookup. REST and MCP reuse the same service, result schema and error taxonomy. Start persists/adopts a native receipt before customer execution, while inspect/cancel are independent observations on the existing receipt. No database transaction spans provider waiting, no new resource owner or transport-local command state was added, and old callers were migrated without a legacy public alias. An unreturned start may still have run; processes/inspect is the recovery path and an ambiguous external effect is never declared rolled back. Command output and stderr remain bounded and are not copied into task evidence.
+
+Final local proof: contracts manifest/workspace 22/22; focused service/REST/MCP 70/70 before the additional timeout wording regression, then MCP tools 38/38; workerd HTTP 6/6; native command lifecycle 4/4 on the image above with zero owned container residue; affected PostgreSQL suites passed individually, including MCP regression 27/27 and MCP discovery 2/2. AX and offline cloud fixture tests passed 18/18. The fresh final root gate passed 32/32 tasks with no cached task (`/tmp/task499-check-delivery.log`), including platform unit 668/668, PostgreSQL integration 521/521 and root 390/390; `git diff --check` passed. No hosted/cloud suite was run. The first full attempt exposed a five-byte MCP discovery overflow; the next exposed required AX instruction phrases; both focused discovery/content checks now pass. A later full attempt exposed a tooling compiler import from a task-owned native test helper into Worker-only runtime types; removing that broad import restored focused tooling typecheck and the final full gate. No timeout or assertion was raised or weakened to conceal either failure.
+
+The final source review found no retained public `timed_out` alias, secondary execution endpoint, command-text identity guess or obsolete synchronous caller. Focused fake/fixture checks prove local contract behavior only; 504's hosted two-request and lost-response case ledger, 529's integrated method/duration measurement and 490's source/release acceptance remain their exact owners. **Open questions: none.**

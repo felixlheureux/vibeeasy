@@ -109,6 +109,41 @@ function normalizePath(p: string): string {
 export class FixtureWorkspaceRuntime
   implements WorkspaceRuntime, WorkspaceSourceRuntime
 {
+  async startExec(
+    projectId: string,
+    source: WorkspaceSource,
+    argv: [string, ...string[]],
+    executionId: string,
+    _limits: {
+      deadlineMs: number;
+      commandTimeoutMs: number;
+      maxOutputBytes: number;
+      headroomMs: number;
+    },
+  ) {
+    const result = await this.exec(projectId, source, argv);
+    return {
+      executionId,
+      status: "terminal" as const,
+      commandStatus: result.timed_out ? "timed_out" : "exited",
+      activity: "settled" as const,
+      executionOutcome: result.execution_outcome,
+      exitCode: result.exit_code,
+      signal: null,
+      outputFailure: false,
+      truncated: result.truncated,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      stdoutCursor: new TextEncoder().encode(result.stdout).byteLength,
+      stderrCursor: new TextEncoder().encode(result.stderr).byteLength,
+    };
+  }
+  async inspectExecution(): Promise<never> {
+    throw new Error("Fixture command inspection unavailable");
+  }
+  async cancelExecution(): Promise<never> {
+    throw new Error("Fixture command cancellation unavailable");
+  }
   async checkpointContinuityPosition() {
     return { generation: "019b0000-0000-7000-8000-000000000000", activity: 0 };
   }

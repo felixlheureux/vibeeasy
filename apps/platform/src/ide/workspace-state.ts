@@ -1,4 +1,5 @@
 import {
+  formatExecutionId,
   type WorkspaceState as PublicWorkspaceState,
   type WorkspaceEnsureResult,
   WorkspaceStateSchema,
@@ -8,6 +9,7 @@ import type { WorkspaceState } from "./runtime.js";
 /** Map passive source/process evidence without provider calls or mutations. */
 export function observeWorkspaceState(
   state: WorkspaceState,
+  projectId: string,
 ): WorkspaceEnsureResult {
   return {
     workspace: { status: state.status },
@@ -44,11 +46,29 @@ export function observeWorkspaceState(
       ? {
           command: {
             ...state.command,
+            ...(state.command.execution_id
+              ? {
+                  execution_id: formatExecutionId(
+                    state.command.execution_id,
+                    projectId,
+                  ),
+                }
+              : {}),
             ...(state.command_error ? { reason: state.command_error } : {}),
           },
         }
       : {}),
-    ...(state.last_execution ? { last_execution: state.last_execution } : {}),
+    ...(state.last_execution
+      ? {
+          last_execution: {
+            ...state.last_execution,
+            execution_id: formatExecutionId(
+              state.last_execution.execution_id,
+              projectId,
+            ),
+          },
+        }
+      : {}),
     ...(state.observed_at !== undefined
       ? { observed_at: state.observed_at }
       : {}),
@@ -61,6 +81,7 @@ export function observeWorkspaceState(
 /** Status requires every observation component; ensure has a smaller result. */
 export function observeWorkspaceStatus(
   state: WorkspaceState,
+  projectId: string,
 ): PublicWorkspaceState {
-  return WorkspaceStateSchema.parse(observeWorkspaceState(state));
+  return WorkspaceStateSchema.parse(observeWorkspaceState(state, projectId));
 }

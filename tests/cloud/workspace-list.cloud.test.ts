@@ -90,7 +90,7 @@ describe("real Sandbox shallow directory producer", () => {
           ]);
           expect(output).toMatchObject({
             exit_code: 0,
-            timed_out: false,
+            command_status: "exited",
             truncated: false,
           });
           expect(Buffer.byteLength(String(output.stdout))).toBeLessThanOrEqual(

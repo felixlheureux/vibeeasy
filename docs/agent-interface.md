@@ -406,9 +406,9 @@ Filesystem atomicity/path/symlink/unknown-write production guarantees are finali
 
 Descriptions, examples, server instructions, and MCP annotations help agents choose correctly. They do not enforce correctness. Canonical input schemas carry concise argument semantics into actual discovery: Project selectors come from returned Project IDs; source paths are relative to `/workspace/project`; Project/event cursors are opaque returned continuation values. Tool descriptions explain prerequisites without requiring server instructions or a skill. `workspace.exec` retains destructive/open-world hints because arbitrary scripts and application actions may write Working data; authorization remains server-side.
 
-`workspace.exec` accepts an argument array and runs bounded foreground execution in the Project source root. Shell syntax requires an explicit shell invocation. Unknown outcomes stay unknown in both summaries and structured data; process/status/log observations cannot certify non-execution or checkpoint durability. Per-result canonical retry guidance takes precedence over general tool guidance. `projects.list/search` text includes names, stable IDs and pagination metadata needed for a content-only host to continue.
+`workspace.exec` accepts an argument array and starts bounded foreground execution in the Project source root, then waits briefly. It returns a Project-bound `exe_` ID even when the command is still running. Shell syntax requires an explicit shell invocation. `workspace.execution.inspect` accepts that ID, stdout/stderr cursors and an optional wait; `workspace.execution.cancel` targets the same exact command. REST uses `POST /v1/projects/:projectId/workspace/executions/:executionId/inspect` and `/cancel`. A running or unknown result is not command success. Terminal nonzero exit is explicitly unsuccessful in MCP content as well as structured output. Per-result retry guidance takes precedence over general tool guidance. `projects.list/search` text includes names, stable IDs and pagination metadata needed for a content-only host to continue.
 
-The native runner now records an internal execution identity, bounded output and terminal receipt outside Project source. It distinguishes command status from the observed activity of that execution's local processes. A failed or timed-out command may have changed source even when its application outcome remains uncertain; the protected namespace observation can settle only its local descendants. This internal receipt does not yet add a public asynchronous execution API, and it cannot certify remote side effects or a checkpoint.
+The native runner records an execution identity, bounded output and terminal receipt outside Project source. `workspace.processes` exposes the most recent execution ID for response-loss recovery; absence or ambiguous timing does not prove a command never started. Start and inspect do not relaunch or infer identity from argv. The receipt distinguishes command status from local process activity. Failed or timed-out commands may have changed source; protected namespace observation settles only local descendants. A receipt cannot certify remote side effects or a checkpoint.
 
 The development image provides ordinary upstream Playwright/Chromium for finite
 local application verification through `workspace.exec`, with an absolute ESM
@@ -456,7 +456,7 @@ Provider-backed create/deploy operations must survive response loss/timeouts usi
 
 `workspace.exec` is not exactly once. When the outcome is uncertain, the contract uses `inspect_first`; do not encourage blind repeat of side-effectful commands.
 
-Command duration includes workspace preparation. `timed_out` means the original call cannot certify completion, even if cleanup was attempted or a process finishes later. Command and development-server log results use one combined stdout/stderr byte budget, with explicit `truncated` status; byte cutoffs never return broken UTF-8.
+Command lifetime begins after workspace preparation and remains finite under the existing operation deadline. Short response wait expiry returns the same running execution for inspection; it does not cancel or replay the command. `status`, `command_status`, nullable `exit_code` and `execution_outcome` distinguish terminal failure from unknown settlement. Output cursors continue bounded stdout/stderr; `truncated` and `output_failure` describe incomplete output, never a passed test. Development-server logs remain a separate bounded observation.
 
 ### Provider unknown outcome
 
@@ -638,7 +638,7 @@ Generated application cookies/content remain application terminology; Project se
 and authorization remain Project terminology.
 
 Agents use ordinary finite Playwright/Chromium commands in their existing Project
-workspace through `workspace.exec`. The current MCP inventory has 27 tools; the five
+workspace through `workspace.exec`. The current MCP inventory has 29 tools; the five
 former `browser.open`, `browser.inspect`, `browser.interact`, `browser.screenshot`
 and `browser.close` tools are absent. Cached calls receive the SDK unsupported-tool
 error and cannot execute a hidden fallback; refresh discovery and current guidance.
@@ -709,7 +709,7 @@ Retry resumes the same exact checkpoint release at the server-selected safe step
 
 Cancellation persists intent before execution control and stops future phases at their durable gates. `cancel_requested` is not stopped execution or rollback. A live phase settles cooperatively; terminal uncertain effects remain reconciling until exact inspection succeeds. Already-admitted activation may become succeeded/current despite cancellation. Repeating either control converges on retained intent; observation alone never contacts Workflow/provider control.
 
-The current discovery surface has 27 tools, including ephemeral image reading, database enablement and deployment controls. Exec discovery includes a finite standard Playwright example; regression ceilings remain 7,650 characters / 1,920 estimated tokens. REST/modern/legacy MCP parity and model-visible cancellation continuation are explicitly tested.
+The current discovery surface has 29 tools, including resumable command inspection/cancellation, ephemeral image reading, database enablement and deployment controls. Exec discovery includes a finite standard Playwright example; regression ceilings are 8,200 characters / 2,050 estimated tokens for the expanded surface. REST/modern/legacy MCP parity and model-visible cancellation continuation are explicitly tested.
 
 Public deployment state reflects durable VibeEasy truth. Provider orchestration details remain internal.
 

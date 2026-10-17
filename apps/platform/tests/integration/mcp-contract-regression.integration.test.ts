@@ -525,18 +525,33 @@ describe("MCP Operating Contract Regression (Task 66)", async () => {
     "retains completed nonzero commands separately from %s MCP infrastructure errors (445)",
     async (mode) => {
       const { client, transport } = createConnectedClient(mode);
-      const exec = vi.spyOn(CloudflareWorkspaceRuntime.prototype, "exec");
+      const exec = vi.spyOn(CloudflareWorkspaceRuntime.prototype, "startExec");
       const args = { project_id: projectPublicId, argv: ["pnpm", "test"] };
       const completed = {
         exit_code: 1,
         stdout: "one failed assertion",
         stderr: "test failed",
-        timed_out: false,
         truncated: false,
         execution_outcome: "completed" as const,
       };
       try {
-        exec.mockResolvedValue(completed);
+        exec.mockImplementation(
+          async (_projectId, _source, _argv, executionId) => ({
+            executionId,
+            status: "terminal",
+            commandStatus: "exited",
+            activity: "settled",
+            executionOutcome: "completed",
+            exitCode: 1,
+            signal: null,
+            outputFailure: false,
+            truncated: false,
+            stdout: completed.stdout,
+            stderr: completed.stderr,
+            stdoutCursor: 0,
+            stderrCursor: 0,
+          }),
+        );
         await client.connect(transport);
         await client.listTools();
         const success = await client.callTool({
@@ -1851,7 +1866,7 @@ describe("MCP Operating Contract Regression (Task 66)", async () => {
       const manifest = getPublicContractManifest();
 
       expect(toolList.tools.length).toBe(manifest.length);
-      expect(toolList.tools.length).toBe(27);
+      expect(toolList.tools.length).toBe(29);
       console.info("Task 283 SDK discovery", {
         tools: toolList.tools.length,
         jsonBytes: new TextEncoder().encode(JSON.stringify(toolList))

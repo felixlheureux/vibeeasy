@@ -176,6 +176,23 @@ async function createTestServices(options?: {
       execution_outcome: options?.commandTimedOut ? "unknown" : "completed",
       truncated: false,
     })),
+    startCommand: vi.fn(async (_input: unknown, executionId: string) => ({
+      executionId,
+      status: "terminal" as const,
+      commandStatus: options?.commandTimedOut ? "timed_out" : "exited",
+      activity: "settled" as const,
+      executionOutcome: options?.commandTimedOut
+        ? ("unknown" as const)
+        : ("completed" as const),
+      exitCode: options?.commandTimedOut ? null : 0,
+      signal: null,
+      outputFailure: false,
+      truncated: false,
+      stdout: "",
+      stderr: "",
+      stdoutCursor: 0,
+      stderrCursor: 0,
+    })),
     inspectRole: vi.fn(async () => null),
     roleLogs: vi.fn(async () => ({
       process_id: null,
@@ -395,11 +412,11 @@ describe("sandbox hydration semantics", () => {
       service.exec(actor, projectPublicId, ["echo", "hello"]),
     ).rejects.toMatchObject({ code: "workspace.mutation_busy" });
     expect(coordinator.claim).toHaveBeenCalledTimes(2);
-    expect(mockSandbox.runCommand).not.toHaveBeenCalled();
+    expect(mockSandbox.startCommand).not.toHaveBeenCalled();
     finish.resolve();
     await checkpoint;
     await service.exec(actor, projectPublicId, ["echo", "hello"]);
-    expect(mockSandbox.runCommand).toHaveBeenCalled();
+    expect(mockSandbox.startCommand).toHaveBeenCalled();
   });
 
   it("releases admission after a classified hydration failure", async () => {
@@ -514,7 +531,7 @@ describe("sandbox hydration semantics", () => {
       if (operation === "writeFile")
         expect(mockSandbox.writeSource).toHaveBeenCalled();
       if (operation === "exec")
-        expect(mockSandbox.runCommand).toHaveBeenCalled();
+        expect(mockSandbox.startCommand).toHaveBeenCalled();
       if (operation === "checkpoint")
         expect(workspace.prepareLocalCheckpoint).toHaveBeenCalled();
     },
@@ -527,7 +544,7 @@ describe("sandbox hydration semantics", () => {
     await expect(
       service.exec(actor, projectPublicId, ["echo", "hello"]),
     ).resolves.toMatchObject({
-      timed_out: true,
+      command_status: "timed_out",
       execution_outcome: "unknown",
     });
   });
@@ -555,7 +572,9 @@ describe("sandbox hydration semantics", () => {
     const { service, actor, projectPublicId, mockSandbox } =
       await createTestServices({ quotaPolicy, runtimeConfig });
     await service.exec(actor, projectPublicId, ["echo", "hello"]);
-    const input = vi.mocked(mockSandbox.runCommand).mock.calls[0]?.[0];
+    const input = vi.mocked(mockSandbox.startCommand).mock.calls[0]?.[0] as
+      | { argv: string[]; maxOutputBytes: number; deadlineMs: number }
+      | undefined;
     expect(input).toMatchObject({ argv: ["echo", "hello"], maxOutputBytes: 7 });
     expect((input?.deadlineMs ?? 0) - Date.now()).toBeLessThanOrEqual(1500);
   });

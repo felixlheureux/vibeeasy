@@ -157,7 +157,7 @@ describe("real-cloud layered workspace readiness", () => {
         expect(removed).toMatchObject({
           execution_outcome: "completed",
           exit_code: 0,
-          timed_out: false,
+          command_status: "exited",
         });
         const restored = await observe();
         expect(restored).toEqual({

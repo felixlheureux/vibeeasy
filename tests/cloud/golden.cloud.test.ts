@@ -98,7 +98,7 @@ describe("real-cloud golden development loop", () => {
       });
       expect(originalHead).toMatchObject({
         exit_code: 0,
-        timed_out: false,
+        command_status: "exited",
         execution_outcome: "completed",
       });
       const originalSha = stringField(originalHead, "stdout").trim();
@@ -128,7 +128,7 @@ describe("real-cloud golden development loop", () => {
         });
         expect(bootResult).toMatchObject({
           exit_code: 0,
-          timed_out: false,
+          command_status: "exited",
           execution_outcome: "completed",
         });
         const bootId = stringField(bootResult, "stdout").trim();
@@ -164,7 +164,7 @@ describe("real-cloud golden development loop", () => {
         });
         expect(result).toMatchObject({
           exit_code: 0,
-          timed_out: false,
+          command_status: "exited",
           execution_outcome: "completed",
         });
       };
@@ -176,7 +176,7 @@ describe("real-cloud golden development loop", () => {
         });
         expect(result).toMatchObject({
           exit_code: 0,
-          timed_out: false,
+          command_status: "exited",
           execution_outcome: "completed",
         });
       };
@@ -235,7 +235,7 @@ expect(await page.evaluate(() => globalThis.hmrSentinel)).toBe('retained');
       expect(execution).toMatchObject({
         exit_code: 0,
         stdout: "cloud-exec-ok",
-        timed_out: false,
+        command_status: "exited",
         execution_outcome: "completed",
       });
 

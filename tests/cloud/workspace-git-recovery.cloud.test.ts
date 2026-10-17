@@ -69,7 +69,7 @@ describe("real-cloud Git workspace recovery", () => {
             });
             expect(result).toMatchObject({
               exit_code: 0,
-              timed_out: false,
+              command_status: "exited",
               execution_outcome: "completed",
             });
             return field(result, "stdout").trim();

@@ -277,7 +277,7 @@ Applies to source reads, logs, browser inspection, search, code references/diagn
 
 Apply bounds while producing/normalizing provider data when possible, not after fully materializing it in Worker memory.
 
-For workspace execution, the IDE service owns the validated deadline and output policy. The runtime port carries these limits to the Sandbox adapter, which bounds process capture and cancels log reads at the byte limit. Provider process IDs and raw failure messages remain behind the adapter.
+For workspace execution, the IDE service owns the validated deadline and output policy. One admitted start issues a native execution identity; later authorized inspect/wait/cancel uses the same Project-bound public selector without source preparation or a second mutation claim. The runtime port carries limits to the Sandbox adapter, which bounds process capture and cursor reads at the byte limit. Provider process IDs and raw failure messages remain behind the adapter.
 
 ## 12. Untrusted returned content remains data
 

@@ -13,6 +13,8 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
   "workspace.edit",
   "workspace.write",
   "workspace.exec",
+  "workspace.execution.inspect",
+  "workspace.execution.cancel",
   "workspace.checkpoint",
   "production.inspect",
   "queues exact production release",
@@ -80,6 +82,8 @@ export const EXPECTED_BOUNDED_TOOLS = [
   "projects.search",
   "workspace.edit",
   "workspace.exec",
+  "workspace.execution.cancel",
+  "workspace.execution.inspect",
   "workspace.list",
   "workspace.logs",
   "workspace.processes",
@@ -90,9 +94,9 @@ export const EXPECTED_BOUNDED_TOOLS = [
 export const MAX_INSTRUCTION_BYTES = 2048;
 export const MIN_INSTRUCTION_BYTES = 500;
 // Task 432 retires five tools and fits the executable example within existing ceilings.
-export const MAX_MANIFEST_CHARACTERS = 7650;
-export const MAX_MANIFEST_TOKENS = 1920;
-export const EXPECTED_TOOL_COUNT = 27;
+export const MAX_MANIFEST_CHARACTERS = 8200;
+export const MAX_MANIFEST_TOKENS = 2050;
+export const EXPECTED_TOOL_COUNT = 29;
 
 export interface RemoteToolSummary {
   readonly name: string;

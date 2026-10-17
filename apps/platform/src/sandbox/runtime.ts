@@ -96,29 +96,60 @@ export async function waitForProjectCommand(
   cursor: { stdoutCursor: number; stderrCursor: number },
   requestedMs: number,
   deadlineMs: number,
+  signal?: AbortSignal,
 ): Promise<CommandInspection> {
   assertInternalProjectId(projectId);
-  const operation = projectOperations.getStore();
-  if (
-    !operation ||
-    operation.projectId !== projectId ||
-    operation.signal.aborted
-  )
-    throw ownershipLost();
-  const request = new Request(
-    "https://project-sandbox.internal/private/command-wait",
-    {
-      method: "POST",
-      body: JSON.stringify({ executionId, ...cursor, requestedMs, deadlineMs }),
-      signal: operation.signal,
-    },
+  return commandRequest(
+    env,
+    projectId,
+    executionId,
+    cursor,
+    requestedMs,
+    deadlineMs,
+    "/private/command-wait",
+    signal,
   );
+}
+
+export async function cancelProjectCommand(
+  env: Env,
+  projectId: string,
+  executionId: string,
+  deadlineMs: number,
+): Promise<CommandInspection> {
+  assertInternalProjectId(projectId);
+  return commandRequest(
+    env,
+    projectId,
+    executionId,
+    { stdoutCursor: 0, stderrCursor: 0 },
+    0,
+    deadlineMs,
+    "/private/command-cancel",
+  );
+}
+
+async function commandRequest(
+  env: Env,
+  projectId: string,
+  executionId: string,
+  cursor: { stdoutCursor: number; stderrCursor: number },
+  requestedMs: number,
+  deadlineMs: number,
+  path: string,
+  signal?: AbortSignal,
+): Promise<CommandInspection> {
+  const request = new Request(`https://project-sandbox.internal${path}`, {
+    method: "POST",
+    body: JSON.stringify({ executionId, ...cursor, requestedMs, deadlineMs }),
+    signal,
+  });
   const response = await env.PROJECT_SANDBOX.getByName(projectId)
     .fetch(request)
     .catch(receiveNativeFailure);
   if (!response.ok)
     throw new Error(`Native command wait failed (${response.status})`);
-  const bytes = await boundedBytes(response.body, 100_000, operation.signal);
+  const bytes = await boundedBytes(response.body, 100_000, signal);
   return commandInspectionSchema.parse(
     JSON.parse(new TextDecoder().decode(bytes)),
   );

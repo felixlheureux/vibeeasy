@@ -137,10 +137,28 @@ function fixture(
     })),
     readFile: vi.fn(async () => new TextEncoder().encode("fresh")),
     ensure: vi.fn(async () => ({ status: "ready" as const })),
-    exec: vi.fn(async () => ({
-      exit_code: 0,
-      execution_outcome: "completed" as const,
-    })),
+    startExec: vi.fn(
+      async (
+        _projectId: string,
+        _source: unknown,
+        _argv: unknown,
+        executionId: string,
+      ) => ({
+        executionId,
+        status: "terminal" as const,
+        commandStatus: "exited",
+        activity: "settled" as const,
+        executionOutcome: "completed" as const,
+        exitCode: 0,
+        signal: null,
+        outputFailure: false,
+        truncated: false,
+        stdout: "",
+        stderr: "",
+        stdoutCursor: 0,
+        stderrCursor: 0,
+      }),
+    ),
     prepareLocalCheckpoint: vi.fn(async () => {
       throw new Error("unexpected capture");
     }),
@@ -243,10 +261,26 @@ function fixture(
     expect(admitted).toBe(true);
     if (options.failMark) throw new Error("maintenance unavailable");
   });
-  runtime.exec.mockImplementation(async () => {
-    expect(mark).toHaveBeenCalledWith(projectId);
-    return { exit_code: 0, execution_outcome: "completed" as const };
-  });
+  runtime.startExec.mockImplementation(
+    async (_projectId, _source, _argv, executionId) => {
+      expect(mark).toHaveBeenCalledWith(projectId);
+      return {
+        executionId,
+        status: "terminal" as const,
+        commandStatus: "exited",
+        activity: "settled" as const,
+        executionOutcome: "completed" as const,
+        exitCode: 0,
+        signal: null,
+        outputFailure: false,
+        truncated: false,
+        stdout: "",
+        stderr: "",
+        stdoutCursor: 0,
+        stderrCursor: 0,
+      };
+    },
+  );
   const service = new HeadlessIdeService(
     withScope,
     coordinator,
@@ -296,7 +330,7 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
     expect(f.mark).not.toHaveBeenCalled();
     f.admit.resolve();
     await rejected;
-    expect(f.runtime.exec).not.toHaveBeenCalled();
+    expect(f.runtime.startExec).not.toHaveBeenCalled();
     expect(f.release).toHaveBeenCalledOnce();
   });
   it("discards a broken pre-admission client and reads on a fresh client", async () => {
@@ -455,7 +489,7 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
       await rejected;
       expect(await developmentState()).toBe("not_started");
       expect(f.runtime.ensure).not.toHaveBeenCalled();
-      expect(f.runtime.exec).not.toHaveBeenCalled();
+      expect(f.runtime.startExec).not.toHaveBeenCalled();
       expect(f.runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
       expect(f.release).toHaveBeenCalledOnce();
     },
