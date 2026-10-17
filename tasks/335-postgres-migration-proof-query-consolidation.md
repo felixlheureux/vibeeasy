@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P1
 **Depends on:** [334](334-bounded-wrangler-d1-fixture-invocations.md), [324](324-test-performance-baseline-and-proof-inventory.md)
 **Open questions:** none
@@ -110,12 +110,12 @@ No requirement to minimize every SQL statement. Prefer clear bounded comparison 
 
 ## Behavior and acceptance
 
-- [ ] AC1: all schema/catalog/legacy-absence/registry/activation assertions retain independent real PostgreSQL evidence;
-- [ ] AC2: constraint observations are bounded and keyed by relation with correct identifier semantics;
-- [ ] AC3: migration count is derived from validated committed history rather than a brittle literal or database self-comparison;
-- [ ] AC4: special composite FK and real forbidden-row enforcement remain covered;
-- [ ] AC5: missing/incorrect schema or migration evidence still fails via targeted probes;
-- [ ] AC6: actual query reduction and timings are recorded, with focused/integration/fresh full gates green.
+- [x] AC1: all schema/catalog/legacy-absence/registry/activation assertions retain independent real PostgreSQL evidence;
+- [x] AC2: constraint observations are bounded and keyed by relation with correct identifier semantics;
+- [x] AC3: migration count is derived from validated committed history rather than a brittle literal or database self-comparison;
+- [x] AC4: special composite FK and real forbidden-row enforcement remain covered;
+- [x] AC5: missing/incorrect schema or migration evidence still fails via targeted probes;
+- [x] AC6: actual query reduction and timings are recorded, with focused/integration/fresh full gates green.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -169,6 +169,106 @@ Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh t
 
 ## Completion record
 
-Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response.
 
 ### Task-specific evidence and stopping boundary
+
+**Completed local candidate — 2026-10-16.** Started from clean `main` at
+`e5db19de` tracking `origin/main` (`git@github.com:vibeeasy/platform.git`);
+no staged, unstaged or untracked work, prior 335 commit or owned test process.
+334 and 324 are complete. The historical 497 assignment in the runner message
+had no surviving Git change and did not change this task's admission. 513's
+human hold and all later hosted acceptance remain untouched. Only this test,
+this task record and the queue files changed. No product schema, migration,
+registry, API, configuration, or active domain documentation contract changed;
+the test-specific mapping and measurement belong here.
+
+**AC1–AC4 preservation map.** The existing full `information_schema.columns`
+comparison still checks every public column and nullability against exported
+Drizzle tables. Its *actual catalog rows* now also provide explicit negative
+checks for `deployments.worker_name`,
+`development_db_snapshots.source_sha`,
+`projects.workspace_bootstrap_claimed_at` and checkpoint `source_sha`, plus
+positive `development_source_backups` existence and checkpoint
+`source_backup_id` NOT NULL / `snapshot_id` nullable. These replace five
+overlapping standalone column/table queries; the whole-projection assertion
+still detects unexpected columns. The explicit `to_regclass` batch retains
+required workspaces/Projects/deployments/beta/rate-limit/activity-index and
+forbidden legacy-table checks. The public `pg_indexes` read retains every
+expected Drizzle index assertion. One parameterized query restricted to the
+22 expected public relations replaces 22 per-table `pg_constraint` reads
+and the global-name composite-FK definition read. A relation-keyed map retains
+every expected FK/check/unique name, the server-reported identifier byte limit,
+and the exact `development_checkpoints_project_source_backup_fk` definition.
+The App, Basic, Website and Game catalog assertions, retired Starter key and
+version absence, same-template activation and cross-template rejection are
+unchanged. `deployments.integration.test.ts` still tests invalid cross-Project
+writes; catalog inspection does not replace its enforcement proof. All reads
+come from the same invocation-owned migrated PostgreSQL 18 fixture, with
+connection closure still in `finally` and no shared DB mutation.
+
+The committed `meta/_journal.json` is independently validated for version 7,
+PostgreSQL dialect, nonempty entries, sequential indices/tags, unique tags,
+strictly increasing safe timestamps and boolean breakpoints. Expected count,
+timestamp order and SHA-256 of each committed SQL file are compared with *all*
+rows in `drizzle.__drizzle_migrations`; no count comes from that table itself.
+Installed `drizzle-orm@0.45.3` `migrator.js` reads these journal entries and
+SQL files, while its `pg-core/dialect.js` inserts `hash` and `created_at`
+for applied migrations and uses the latest timestamp for admission. The
+identifier limit is read with `SHOW max_identifier_length`; PostgreSQL 18's
+[identifier documentation](https://www.postgresql.org/docs/18/sql-syntax-lexical.html)
+specifies a byte limit, and its
+[constraint catalog](https://www.postgresql.org/docs/18/catalog-pg-constraint.html)
+keys table constraints by `conrelid`. No migration SQL or journal was edited.
+
+**AC5 failure detection.** Disposable in-memory probes against fresh owned
+containers were removed after each run. Dropping one applied result row failed
+the independent expected count (31 observed, 32 committed). Deleting the
+checkpoint composite FK from its relation map failed its named FK assertion;
+substituting a wrong but same-named definition passed the name check and failed
+the exact definition check. Duplicating journal entry zero at index one failed
+with `Invalid committed PostgreSQL migration journal entry 1`. The unchanged
+complete column projection checks missing/incorrect columns, and the separate
+deployment test exercises forbidden writes. No persistent database or committed
+migration was altered for probes.
+
+**AC6 measured local result.** Temporary `db.execute` wrappers in copies of
+the unchanged baseline and consolidated case observed **45 → 18** SQL calls
+with 22 exported schema tables, a reduction of 27. Those probe files were
+removed. The unchanged one-case focused baseline passed in 6.37 s wall
+(Vitest 5.60 s; case 152 ms); the consolidated one-case run passed in 5.89 s
+(Vitest 5.12 s; case 139 ms). These are one sample each, not a stable speedup
+claim; Task 324 recorded no comparable migration-only timing. The separate
+45-file integration lane passed 521/521 in 83.18 s Vitest / 83.98 s wall.
+The force-fresh root gate passed **32/32 tasks, zero cached** in 8m9.063s
+(489.34 s wall); its Platform integration lane passed 45 files/521 cases.
+The 324 full baseline was 501.16 s on an earlier candidate, so its full-gate
+time is context, not an isolated effect of these query changes.
+
+**Design review.** The changed entry point is the checked TypeScript Vitest
+case in `apps/platform/tests/integration/migrations.integration.test.ts`;
+Platform typecheck and fresh Vitest execution cover it. The fixture setup
+alone owns PostgreSQL migration and cleanup; this test reads the resulting
+catalog and exercises the existing activation policy. Committed journal/SQL
+and exported schema are the bounded trusted expectations; actual PostgreSQL
+rows remain independent evidence. The single relation-keyed catalog read
+removes repeated calls and a global-name definition lookup without introducing
+a second schema owner, runtime manager, generic comparator or new production
+path. Explicit journal validation prevents malformed history from becoming a
+success-shaped count. Existing negative catalog and cross-Project write
+assertions retain the failure boundary. No product retry, authorization,
+resource or cleanup policy changed.
+
+**Verification and cleanup.** Focused migration 1/1 and paired migration plus
+deployment 2/2 passed; Platform typecheck, `corepack pnpm check:architecture`
+(315 source files), `corepack pnpm --filter @vibeeasy/platform
+test:integration`, and `corepack pnpm check --force --summarize` passed on
+the final executable candidate. The first edited focused run failed because
+the new journal URL climbed one directory too far; the path was corrected.
+One probe launch hit a rootless Docker port bind collision before test
+discovery; inspection found the port free and Testcontainers removed its
+created container, then the probe ran and failed for the intended assertion.
+No timeout or retry policy changed. The temporary probe file and edits were
+removed; no owned process or temporary repository artifact remains. Local
+PostgreSQL proof is complete; no cloud/host/CI/deployment proof was run or
+required by this local-validation task. **Open questions: none.**

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { is, sql } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
@@ -13,6 +15,66 @@ import {
   WEBSITE_VERSION_ID,
 } from "../../src/projects/templates/registry.js";
 
+function committedMigrations() {
+  const migrationFolder = new URL(
+    "../../../../packages/db/migrations/",
+    import.meta.url,
+  );
+  const journal: unknown = JSON.parse(
+    readFileSync(new URL("meta/_journal.json", migrationFolder), "utf8"),
+  );
+  if (
+    !journal ||
+    typeof journal !== "object" ||
+    !("entries" in journal) ||
+    !Array.isArray(journal.entries) ||
+    !("version" in journal) ||
+    journal.version !== "7" ||
+    !("dialect" in journal) ||
+    journal.dialect !== "postgresql" ||
+    journal.entries.length === 0
+  ) {
+    throw new Error("Invalid committed PostgreSQL migration journal header");
+  }
+  const seenTags = new Set<string>();
+  let previousWhen = 0;
+  return journal.entries.map((entry: unknown, index: number) => {
+    if (
+      !entry ||
+      typeof entry !== "object" ||
+      !("idx" in entry) ||
+      entry.idx !== index ||
+      !("version" in entry) ||
+      entry.version !== journal.version ||
+      !("tag" in entry) ||
+      typeof entry.tag !== "string" ||
+      !new RegExp(`^${String(index).padStart(4, "0")}_[a-z0-9_]+$`).test(
+        entry.tag,
+      ) ||
+      seenTags.has(entry.tag) ||
+      !("when" in entry) ||
+      typeof entry.when !== "number" ||
+      !Number.isSafeInteger(entry.when) ||
+      entry.when <= previousWhen ||
+      !("breakpoints" in entry) ||
+      typeof entry.breakpoints !== "boolean"
+    ) {
+      throw new Error(
+        `Invalid committed PostgreSQL migration journal entry ${index}`,
+      );
+    }
+    seenTags.add(entry.tag);
+    previousWhen = entry.when;
+    // The pinned Drizzle migrator hashes each entire SQL file and stores its journal timestamp.
+    const sqlFile = readFileSync(new URL(`${entry.tag}.sql`, migrationFolder));
+    return {
+      tag: entry.tag,
+      created_at: String(entry.when),
+      hash: createHash("sha256").update(sqlFile).digest("hex"),
+    };
+  });
+}
+
 it("applies the committed baseline and production database/migration, release-intent, build-artifact candidate provenance and activation intent changes to fresh PostgreSQL 18", async () => {
   const dbHandle = await createConnectedDatabase({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
@@ -25,14 +87,17 @@ it("applies the committed baseline and production database/migration, release-in
     );
     expect(Number(version.rows[0]?.server_version_num)).toBeLessThan(190000);
 
-    const migrations = await db.execute(
-      sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
-    );
-    expect(migrations.rows[0]?.count).toBe(32);
-    const legacyColumn = await db.execute(
-      sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'deployments' and column_name = 'worker_name'`,
-    );
-    expect(legacyColumn.rows).toEqual([]);
+    const expectedMigrations = committedMigrations();
+    const migrations = await db.execute(sql`
+      select hash, created_at from drizzle.__drizzle_migrations order by created_at, id
+    `);
+    expect(migrations.rows).toHaveLength(expectedMigrations.length);
+    for (const [index, expected] of expectedMigrations.entries()) {
+      expect(migrations.rows[index]?.created_at, expected.tag).toBe(
+        expected.created_at,
+      );
+      expect(migrations.rows[index]?.hash, expected.tag).toBe(expected.hash);
+    }
     const expectedTables = Object.values(schema)
       .filter((value) => is(value, PgTable))
       .map((table) => getTableConfig(table));
@@ -55,6 +120,18 @@ it("applies the committed baseline and production database/migration, release-in
             a.column_name.localeCompare(b.column_name),
         ),
     );
+    const columnRows = (tableName: string, names: string[]) =>
+      columns.rows
+        .filter(
+          (row) =>
+            row.table_name === tableName &&
+            names.includes(String(row.column_name)),
+        )
+        .map((row) => ({
+          column_name: row.column_name,
+          is_nullable: row.is_nullable,
+        }));
+    expect(columnRows("deployments", ["worker_name"])).toEqual([]);
     const indexes = await db.execute(sql`
       select indexname from pg_indexes where schemaname = 'public'
     `);
@@ -65,15 +142,30 @@ it("applies the committed baseline and production database/migration, release-in
       Buffer.from(name)
         .subarray(0, Number(identifierLimit.rows[0]?.max_identifier_length))
         .toString("utf8");
+    const constraints = await db.execute(sql`
+      select r.relname as table_name, c.conname, pg_get_constraintdef(c.oid) as definition
+      from pg_constraint c
+      join pg_class r on r.oid = c.conrelid
+      join pg_namespace n on n.oid = r.relnamespace
+      where n.nspname = 'public'
+        and r.relname in (${sql.join(
+          expectedTables.map((table) => sql`${table.name}`),
+          sql`, `,
+        )})
+    `);
+    const constraintsByTable = new Map<string, Map<string, string>>();
+    for (const row of constraints.rows) {
+      const tableName = String(row.table_name);
+      const names =
+        constraintsByTable.get(tableName) ?? new Map<string, string>();
+      names.set(String(row.conname), String(row.definition));
+      constraintsByTable.set(tableName, names);
+    }
     for (const table of expectedTables) {
       for (const index of table.indexes)
         expect(installedIndexes.has(index.config.name)).toBe(true);
-      const constraints = await db.execute(sql`
-        select conname from pg_constraint where conrelid = ${table.name}::regclass
-      `);
-      const installedConstraints = new Set(
-        constraints.rows.map((row) => row.conname),
-      );
+      const installedConstraints =
+        constraintsByTable.get(table.name) ?? new Map();
       for (const fk of table.foreignKeys)
         expect(
           installedConstraints.has(postgresName(fk.getName())),
@@ -90,29 +182,29 @@ it("applies the committed baseline and production database/migration, release-in
           unique.getName(),
         ).toBe(true);
     }
-    const sourceBackups = await db.execute(
-      sql`select to_regclass('public.development_source_backups') as source_backups`,
-    );
-    expect(sourceBackups.rows[0]?.source_backups).toBe(
-      "development_source_backups",
-    );
-    const checkpointSourceColumns = await db.execute(
-      sql`select column_name, is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'development_checkpoints' and column_name in ('source_sha', 'source_backup_id', 'snapshot_id') order by column_name`,
-    );
-    expect(checkpointSourceColumns.rows).toEqual([
+    expect(
+      columns.rows.some(
+        (row) => row.table_name === "development_source_backups",
+      ),
+    ).toBe(true);
+    expect(
+      columnRows("development_checkpoints", [
+        "source_sha",
+        "source_backup_id",
+        "snapshot_id",
+      ]),
+    ).toEqual([
       { column_name: "snapshot_id", is_nullable: "YES" },
       { column_name: "source_backup_id", is_nullable: "NO" },
     ]);
-    const sourceForeignKey = await db.execute(
-      sql`select pg_get_constraintdef(oid) as definition from pg_constraint where conname = 'development_checkpoints_project_source_backup_fk'`,
-    );
-    expect(sourceForeignKey.rows[0]?.definition).toBe(
+    expect(
+      constraintsByTable
+        .get("development_checkpoints")
+        ?.get("development_checkpoints_project_source_backup_fk"),
+    ).toBe(
       "FOREIGN KEY (project_id, source_backup_id) REFERENCES development_source_backups(project_id, id)",
     );
-    const snapshotSourceColumn = await db.execute(
-      sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'development_db_snapshots' and column_name = 'source_sha'`,
-    );
-    expect(snapshotSourceColumn.rows).toHaveLength(0);
+    expect(columnRows("development_db_snapshots", ["source_sha"])).toEqual([]);
     const tables = await db.execute(
       sql`select to_regclass('public.workspaces') as workspaces, to_regclass('public.projects') as projects, to_regclass('public.project_workspace_snapshots') as project_workspace_snapshots, to_regclass('public.project_template_publications') as project_template_publications, to_regclass('public.apps') as apps, to_regclass('public.deployments') as deployments, to_regclass('public.beta_admissions') as beta_admissions, to_regclass('public.rate_limit') as rate_limit, to_regclass('public.projects_workspace_activity_idx') as activity_index`,
     );
@@ -187,10 +279,9 @@ it("applies the committed baseline and production database/migration, release-in
         )
       ).rows,
     ).toEqual([]);
-    const bootstrapColumn = await db.execute(
-      sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'projects' and column_name = 'workspace_bootstrap_claimed_at'`,
+    expect(columnRows("projects", ["workspace_bootstrap_claimed_at"])).toEqual(
+      [],
     );
-    expect(bootstrapColumn.rows).toHaveLength(0);
 
     await db.execute(
       sql`INSERT INTO project_templates (key) VALUES ('alternate'), ('another')`,
