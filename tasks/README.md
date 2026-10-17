@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [536](536-early-local-validation-and-closeout.md).**
+**Next: [537](537-runner-owned-validation-lifecycle.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -24,7 +24,6 @@ Improve the coding loop without losing required coverage. 536 moves inexpensive 
 
 | Task | Outcome | Human hold |
 | --- | --- | --- |
-| [536](536-early-local-validation-and-closeout.md) | Find cheap contract/type failures first; stop metadata-only full reruns. | — |
 | [537](537-runner-owned-validation-lifecycle.md) | Run validation once under the runner; automate repair/closeout and dashboard recovery. | — |
 | [538](538-qualified-local-validation-reuse.md) | Reuse only qualified unchanged checks while preserving complete acceptance. | — |
 

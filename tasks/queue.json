@@ -22,11 +22,6 @@
       "context": "Improve the coding loop without losing required coverage. 536 moves inexpensive failures before costly suites; 537 gives the existing runner ownership of validation, repair handoff and dashboard progress; 538 qualifies limited local reuse. [Testing](../docs/testing.md#validation-cadence-and-closeout) owns cadence and metadata closeout. Preserve current resource caps, native/provider/cloud proof owners and all holds; no new service, CI trigger or deployment. Completed 323/337 evidence remains historical and is not reopened.",
       "tasks": [
         {
-          "file": "tasks/536-early-local-validation-and-closeout.md",
-          "summary": "Find cheap contract/type failures first; stop metadata-only full reruns.",
-          "hold": null
-        },
-        {
           "file": "tasks/537-runner-owned-validation-lifecycle.md",
           "summary": "Run validation once under the runner; automate repair/closeout and dashboard recovery.",
           "hold": null

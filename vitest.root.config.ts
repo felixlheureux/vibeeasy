@@ -10,7 +10,11 @@ export default mergeConfig(
         "tests/cloud/**/*.test.ts",
         "tests/*.test.ts",
       ],
-      exclude: ["**/*.cloud.test.ts", "**/*.runtime.test.ts"],
+      exclude: [
+        "**/*.cloud.test.ts",
+        "**/*.runtime.test.ts",
+        "tests/mcp-instructions.test.ts",
+      ],
     },
   }),
 );

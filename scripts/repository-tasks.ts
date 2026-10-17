@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const args = process.argv.slice(2);
 const forceFresh = args.includes("--force");
+const completeCheck = args.includes("check:repo");
 const typescript = JSON.parse(
   readFileSync(resolve(root, "node_modules/typescript/package.json"), "utf8"),
 ) as { version: string };
@@ -20,7 +21,14 @@ const cacheToolchain = [
 ].join("/");
 const child = spawn(
   resolve(root, "node_modules/.bin/turbo"),
-  ["run", ...args.filter((arg) => arg !== "--force"), "--cache=local:rw"],
+  [
+    "run",
+    ...args.filter((arg) => arg !== "--force"),
+    ...(completeCheck && !args.some((arg) => arg.startsWith("--continue"))
+      ? ["--continue=dependencies-successful"]
+      : []),
+    "--cache=local:rw",
+  ],
   {
     cwd: root,
     stdio: "inherit",

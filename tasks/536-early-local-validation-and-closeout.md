@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [337](337-test-performance-and-coverage-preservation-acceptance.md), [535](535-typed-semantic-runtime-tooling.md)
 **Open questions:** none
@@ -51,12 +51,12 @@ Research: inspect installed Turbo 2.11.7, Vitest 4.1.11 and Biome pins at execut
 
 ## Behavior and acceptance
 
-- [ ] AC1: Actual complete-gate discovery retains every required current check/assertion and excludes no runtime or trust boundary for speed.
-- [ ] AC2: An oversized/missing-phrase MCP instruction and an invalid tooling import/type are reported in the early phase before unrelated expensive suites; independent cheap failures can be collected in one candidate.
-- [ ] AC3: Required early checks/static scans execute once per complete invocation; necessary real generated/build dependencies remain ordered correctly.
-- [ ] AC4: Formatter writes precede validation; a no-op formatting invocation and evidence/status/queue-only closeout cannot cause an additional full gate under the documented workflow.
-- [ ] AC5: Empty selection, failed checks and canceled work remain distinguishable from success; current resource caps and fixture cleanup remain effective.
-- [ ] AC6: The completed candidate passes one fresh full gate; report time to early failure, actual stage order, check invocation counts and full-gate count without unsupported speedup claims.
+- [x] AC1: Actual complete-gate discovery retains every required current check/assertion and excludes no runtime or trust boundary for speed.
+- [x] AC2: An oversized/missing-phrase MCP instruction and an invalid tooling import/type are reported in the early phase before unrelated expensive suites; independent cheap failures can be collected in one candidate.
+- [x] AC3: Required early checks/static scans execute once per complete invocation; necessary real generated/build dependencies remain ordered correctly.
+- [x] AC4: Formatter writes precede validation; a no-op formatting invocation and evidence/status/queue-only closeout cannot cause an additional full gate under the documented workflow.
+- [x] AC5: Empty selection, failed checks and canceled work remain distinguishable from success; current resource caps and fixture cleanup remain effective.
+- [x] AC6: The completed candidate passes one fresh full gate; report time to early failure, actual stage order, check invocation counts and full-gate count without unsupported speedup claims.
 
 | Scenario / criterion | Expected result | Proof owner |
 | --- | --- | --- |
@@ -97,15 +97,12 @@ Follow [completion and Git delivery](../docs/task-authoring.md#completion-and-gi
 
 ## Completion record
 
-Not started. Fill during execution with concise evidence:
+Starting state: `main` at `938015a7`, tracking `origin/main`, clean index/worktree and no untracked files. At 11:06 the shared checkout advanced by fast-forward to `36355240` in three unrelated runner-dashboard files; the full gate and completion candidate use that base. Completed 337/535 and 499/500 evidence was preserved. Installed pins: Turbo 2.11.7, Vitest 4.1.11, Biome 2.5.14, TypeScript 5.9.3, Node 24.21.0. Installed Turbo help confirms `--continue=dependencies-successful` runs independent tasks and withholds failed dependents; the controlled run below verified that behavior. No dependency upgrade.
 
-- Starting state: branch / base / target / predecessor / unrelated changes.
-- Implemented: AC → behavior, authoritative owner and retained assertion map.
-- Design/research: concrete owner/caller/checked-runtime review; installed pins / official mechanism / consequence; resolved choices and deviations.
-- Verification: exact commands/selectors / candidate identity / actual exit and case results / fresh versus reused proof.
-- Cost: time to first actionable failure, selected/full invocation counts, validation wall time and model turns waiting where measurable; no unsupported percentage.
-- Closeout: permitted metadata edits, unchanged validation inputs and exact metadata checks; reason for any additional full run.
-- Removal/docs: obsolete paths/rules removed, current owner docs reconciled.
-- Open questions: none at completion; otherwise exact blocker/owner/next action.
-- Cleanup/delivery: owned resources settled, debug residues accounted for, SHA/target/verified remote result in final report.
-- Follow-ups: independent optional improvements only; no required proof deferred.
+Implementation and design review: `turbo.json` now owns a single early aggregate for the isolated MCP instruction contract, six individually scheduled static scans and existing package/root compiler checks. Package tests, starter tests and builds depend on that aggregate; package typecheck dependency edges remain. The root Vitest config excludes the instruction file, which the new early config owns once. `check:repo` retains the local D1 smoke and complete reachability; its late static chain and the old static graph node were removed. The launcher applies dependency-successful continuation only to the complete check. Public `check:static`, focused tests and resource lanes remain callable. The structural test maps all 40 executable owners, generated prerequisites and exclusion/ownership; no production path, trust policy, resource cap, fixture owner, provider effect or duplicate scheduler changed. [Testing](../docs/testing.md) and [local development](../docs/local-development.md) describe the actual graph. 537/538 remain separate planned owners.
+
+Verification: focused `corepack pnpm exec vitest run --config vitest.root.config.ts tests/test-lanes.test.ts` passed 9/9; `corepack pnpm test:early` passed 3/3; `corepack pnpm typecheck:tooling`, `corepack pnpm check:static`, `corepack pnpm check --dry=json` and `git diff --check` passed. Dry graph had 40 unique executable owners. One fresh `corepack pnpm check --force --summarize` passed 40/40, 0 cached, in 8m3.337s, summary `.turbo/runs/3KpMfdbPVrIi4gU1l1wiPGqLFSP.json`; root late suite passed 36 files/387 cases and early instructions passed 1 file/3 cases. Stage order in its log: static and package compilers, early instruction contract at 11:08:12, tooling compiler, early aggregate, then builds/package suites and local D1 smoke. There was one successful full-gate invocation; no speedup percentage is claimed.
+
+Negative proof: with two exact-file backups and automatic restoration, one `corepack pnpm tasks check:early --continue=dependencies-successful` invocation injected an oversized instruction, removed the required leading phrase and added a missing tooling import. It exited 2: the instruction tests reported 4,222 > 2,048 bytes and missing phrase; TypeScript reported TS2307; lint also failed. No package test/Worker/PostgreSQL task was selected. The first instruction failure appeared in the early selector before any expensive suite; the successful full run showed the instruction check about 15 seconds after gate start, but the negative selector's precise elapsed time to first failure was not measured. Exact backups were restored and byte-compared. A post-pass `biome format --write scripts/repository-tasks.ts` applied no fixes and the file hash stayed identical. Existing lane tests preserve nonzero discovery, fixture separation and worker resource caps; the controlled failure returned nonzero with dependent work withheld.
+
+Closeout: the validated source/config/doc diff fingerprint before completion bookkeeping was `7e822d5e49ce9275122998f7e98e0cc594c51167ff3261992c65bdaddd178835`, with new early config SHA-256 `27d28f1fcc55b2c3564ddc5ea5fcb8e7ea12001d4ba8ae40834f68578f7d7a54`. Completion evidence, queue removal and generated task view were the only later edits. Applicable docs/queue/format/diff checks passed; no further full gate was needed. Local Docker was already active and shared service was preserved; no owned process or temporary repository probe remains. External/host/cloud acceptance was not selected or claimed. Open questions: none. Delivery SHA and remote verification are reported with the final result.

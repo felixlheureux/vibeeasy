@@ -34,6 +34,7 @@
     "scripts/repository-tasks.ts",
     "vitest.shared.ts",
     "vitest.root.config.ts",
+    "vitest.early.config.ts",
     "apps/auth/vitest.config.ts",
     "apps/auth/vitest.runtime.config.ts",
     "apps/auth/vitest.oauth-no-cimd.config.ts",

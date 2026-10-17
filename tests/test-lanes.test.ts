@@ -248,10 +248,10 @@ describe("test resource lane ownership", () => {
       expect(
         executable(tasks).map((task) => task.taskId),
         `${pkg} ${lane}`,
-      ).toEqual([`${pkg}#${lane}`]);
+      ).toEqual(expect.arrayContaining([`${pkg}#${lane}`]));
       expect(
         tasks.find((task) => task.taskId === `${pkg}#${lane}`)?.dependencies,
-      ).toEqual([]);
+      ).toContain("//#check:early");
     }
   });
 
@@ -264,6 +264,14 @@ describe("test resource lane ownership", () => {
     ).toEqual(
       [
         "//#check:repo",
+        "//#check:early",
+        "//#check:early:contracts",
+        "//#check:architecture",
+        "//#config:scan",
+        "//#docs:check",
+        "//#lint",
+        "//#sandbox:check",
+        "//#test:conventions",
         "//#test:root",
         "//#test:starter",
         "//#typecheck:tooling",
@@ -299,6 +307,13 @@ describe("test resource lane ownership", () => {
     );
     const byId = new Map(tasks.map((task) => [task.taskId, task]));
     expect(byId.get("//#test:root")?.dependencies).toContain("//#test:starter");
+    expect(byId.get("//#test:root")?.dependencies).toContain("//#check:early");
+    for (const task of executable(tasks).filter(
+      (task) =>
+        /#(?:test(?::|$)|build$)/.test(task.taskId) &&
+        task.taskId !== "//#test:conventions",
+    ))
+      expect(task.dependencies, task.taskId).toContain("//#check:early");
     expect(byId.get("//#check:repo")?.dependencies).toEqual(
       expect.arrayContaining([
         "//#test:root",
@@ -307,8 +322,29 @@ describe("test resource lane ownership", () => {
       ]),
     );
     expect(byId.get("//#check:repo")?.command).toBe(
-      "corepack pnpm test:starter:live-d1 && corepack pnpm check:static",
+      "corepack pnpm test:starter:live-d1",
     );
+    expect(byId.get("//#check:early:contracts")?.command).toBe(
+      "corepack pnpm test:early",
+    );
+    const earlyFiles = JSON.parse(read("package.json")).scripts["test:early"];
+    expect(earlyFiles).toContain("vitest.early.config.ts");
+    expect(read("vitest.early.config.ts")).toContain(
+      'include: ["tests/mcp-instructions.test.ts"]',
+    );
+    expect(read("vitest.root.config.ts")).toContain(
+      '"tests/mcp-instructions.test.ts"',
+    );
+    for (const owner of [
+      "//#check:early:contracts",
+      "//#check:architecture",
+      "//#config:scan",
+      "//#docs:check",
+      "//#lint",
+      "//#sandbox:check",
+      "//#test:conventions",
+    ])
+      expect(tasks.filter((task) => task.taskId === owner)).toHaveLength(1);
     expect(byId.get("//#test:starter")?.command).toContain(
       "--filter vibeeasy-game test",
     );

@@ -36,10 +36,11 @@
     },
     "test": {
       "cache": false,
-      "dependsOn": []
+      "dependsOn": ["//#check:early"]
     },
     "build": {
-      "cache": false
+      "cache": false,
+      "dependsOn": ["//#check:early"]
     },
     "//#typecheck:tooling": {
       "cache": false,
@@ -60,11 +61,12 @@
     },
     "//#test:starter": {
       "cache": false,
-      "dependsOn": []
+      "dependsOn": ["//#check:early"]
     },
     "//#test:root": {
       "cache": false,
       "dependsOn": [
+        "//#check:early",
         "//#test:starter",
         "@vibeeasy/auth#test:lanes",
         "@vibeeasy/control-panel#test:lanes",
@@ -78,6 +80,7 @@
     "//#check:repo": {
       "cache": false,
       "dependsOn": [
+        "//#check:early",
         "//#typecheck:tooling",
         "//#test:root",
         "@vibeeasy/control-panel#build",
@@ -88,19 +91,19 @@
     },
     "test:unit": {
       "cache": false,
-      "dependsOn": []
+      "dependsOn": ["//#check:early"]
     },
     "test:integration": {
       "cache": false,
-      "dependsOn": []
+      "dependsOn": ["//#check:early"]
     },
     "test:worker": {
       "cache": false,
-      "dependsOn": []
+      "dependsOn": ["//#check:early"]
     },
     "test:worker:cli": {
       "cache": false,
-      "dependsOn": []
+      "dependsOn": ["//#check:early"]
     },
     "test:lanes": {
       "cache": false,
@@ -131,10 +134,6 @@
       "cache": false,
       "dependsOn": []
     },
-    "//#check:static": {
-      "cache": false,
-      "dependsOn": ["//#typecheck:tooling", "@vibeeasy/control-panel#build"]
-    },
     "//#test:packages:run": {
       "cache": false,
       "dependsOn": [
@@ -150,6 +149,47 @@
       ]
     },
     "//#test:starter:live-d1": {
+      "cache": false,
+      "dependsOn": []
+    },
+    "//#check:early:contracts": {
+      "cache": false,
+      "dependsOn": []
+    },
+    "//#check:early": {
+      "cache": false,
+      "dependsOn": [
+        "//#check:early:contracts",
+        "//#typecheck:tooling",
+        "//#test:conventions",
+        "//#check:architecture",
+        "//#lint",
+        "//#docs:check",
+        "//#config:scan",
+        "//#sandbox:check"
+      ]
+    },
+    "//#test:conventions": {
+      "cache": false,
+      "dependsOn": []
+    },
+    "//#check:architecture": {
+      "cache": false,
+      "dependsOn": []
+    },
+    "//#lint": {
+      "cache": false,
+      "dependsOn": []
+    },
+    "//#docs:check": {
+      "cache": false,
+      "dependsOn": []
+    },
+    "//#config:scan": {
+      "cache": false,
+      "dependsOn": []
+    },
+    "//#sandbox:check": {
       "cache": false,
       "dependsOn": []
     }
