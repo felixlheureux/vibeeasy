@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [532](532-typed-native-process-tooling.md), [534](534-typed-build-and-prefetch-tooling.md)
 **Open questions:** none
@@ -46,12 +46,12 @@ The six files are one private bridge protocol/state boundary. This task retains 
 
 ## Behavior and acceptance
 
-- [ ] AC1: All six implementations are strict-checked through the invoked program and run directly in the actual development image without handwritten declaration mirrors or runtime transpilation.
-- [ ] AC2: Retained semantic operations return schema-valid bounded results and preserve real initialization/source synchronization with the selected customer compiler.
-- [ ] AC3: Malformed/truncated frames, failed initialization, stopped server and stale generation retain truthful failure/recovery behavior; pending requests settle and errors retain useful causes without secret/source disclosure.
-- [ ] AC4: Filesystem confinement, output limits, synchronization ordering and non-waking observation assertions remain meaningful and pass.
-- [ ] AC5: Old sources, five companion declarations, paths and all 532–535 temporary runtime exceptions are gone; remaining intentional JS exceptions have exact purposes, and the checked-source guard rejects new untyped runtime helpers.
-- [ ] AC6: Final ownership review explains the retained protocol/state boundaries, removed duplication and proof mapping; no generic LSP/state/error framework is introduced.
+- [x] AC1: All six implementations are strict-checked through the invoked program and run directly in the actual development image without handwritten declaration mirrors or runtime transpilation.
+- [x] AC2: Retained semantic operations return schema-valid bounded results and preserve real initialization/source synchronization with the selected customer compiler.
+- [x] AC3: Malformed/truncated frames, failed initialization, stopped server and stale generation retain truthful failure/recovery behavior; pending requests settle and errors retain useful causes without secret/source disclosure.
+- [x] AC4: Filesystem confinement, output limits, synchronization ordering and non-waking observation assertions remain meaningful and pass.
+- [x] AC5: Old sources, five companion declarations, paths and all 532–535 temporary runtime exceptions are gone; remaining intentional JS exceptions have exact purposes, and the checked-source guard rejects new untyped runtime helpers.
+- [x] AC6: Final ownership review explains the retained protocol/state boundaries, removed duplication and proof mapping; no generic LSP/state/error framework is introduced.
 
 | Scenario / criterion | Expected result | Proof owner |
 | --- | --- | --- |
@@ -91,15 +91,12 @@ Follow the [completion and Git delivery procedure](../docs/task-authoring.md#com
 
 ## Completion record
 
-Not started. Fill with concise, reproducible evidence during execution:
-
-- Starting state: branch / base / target / predecessor / unrelated changes.
-- Implemented: AC → observable result and authoritative owner.
-- Design review: actual caller/owner map, runtime and compiler entry points, changed validation/failure/cleanup branches, removed duplication and resolved deviations.
-- Research: exact installed pins / official source / consequence where applicable.
-- Verification: commands / discovered cases / candidate or image / results; distinguish local proof from existing external obligations.
-- Removal and docs: obsolete paths and policy entries removed; retained assertion owners and updated contracts.
-- Open questions: none at completion; otherwise exact blocker, owner and next action.
-- Debug residues: removed or explicit retained reason/next action.
-- Delivery: commit SHA / target / verified remote result in the final report.
-- Follow-ups: independent optional improvements only; no required behavior or proof deferred.
+- Starting state: clean `main` at `394e610521278bfb759006b5c559e7cddfe62471`, tracking `origin/main`; 531–534 complete, no staged, unstaged or untracked work, and no owned process. Target is `origin/main`.
+- Implemented (AC1/AC5): the six bridge implementations are `.mts` members of the invoked strict `tsconfig.runtime-tooling.json` program and execute directly under image Node. Six `.mjs` sources, five handwritten declarations, their exact architecture exceptions and all stale image/caller paths are gone. The remaining checked-source JavaScript exceptions are exact test fixtures and the pinned vendor `cli.mjs` is unchanged.
+- Implemented (AC2/AC4): the bridge retains the selected checkout's confined `tsserver.js`, explicit version confirmation, one project-load barrier, serialized semantic calls, workspace-relative bounded normalizers and current non-waking ProjectSandbox observations. Protocol responses and HTTP data enter as `unknown`; document symbols, locations, diagnostics, source generation, positions and private failure graphs are narrowed before use. Invalid one-based positions and malformed document-symbol or JSON-RPC responses cannot become successful public results.
+- Implemented (AC3): one process owner rejects pending requests and the TypeScript-version waiter on process loss or bad frames; first failure phase/cause survives a later exit. The existing synchronization owner settles load attempts on timeout/stop and rejects stale generations. The native fixture now drives malformed and incomplete stdio frames through the real image and proves false health instead of a stuck initialization; the prior RPC and startup failure assertions remain.
+- Design review: `src/sandbox/code-intelligence.ts` holds ProjectSandbox admission, generation checks, non-waking observation and launch arguments; `semantic/outline-server.mts` owns HTTP serialization, the one subprocess, request IDs/pending results, framed I/O and readiness; `synchronization.mts` owns only the project-load attempt and synchronized generation; `diagnostics.mts`, `locations.mts` and `outline.mts` normalize bounded private provider data; `failure.mts` alone transports allowlisted diagnostic evidence to the Worker decoder. No second manager, LSP framework, DTO mirror, new service, config knob or provider upgrade was added. File confinement, byte/count/deadline guards and the selected compiler path remain at their original owners. Bad data, child exit, failed initialization and cleanup preserve unavailable or aggregate outcomes; malformed provider objects no longer produce a success-shaped empty outline. Docker copies the bridge after the Chromium dependency layer so semantic edits do not rebuild it.
+- Research: image pins Node 24.21.0 and `typescript-language-server` 6.0.1; the checkout supplies TypeScript 5.9.3 in the native fixture. [Node 24.21.0's TypeScript documentation](https://nodejs.org/download/release/v24.21.0/docs/api/typescript.html) specifies direct erasable type stripping, explicit `.mts` ESM imports and no runtime typecheck/tsconfig transform. Strict `tsc` supplies the missing check. No dependency pin changed.
+- Verification: focused semantic Vitest selector passed 30 tests in five files. Platform `typecheck` and `check:architecture` passed. The final local image was `sha256:b48834f96878957294b11885eedc5b8118796598fa5267f7b949b50fac163246`; the prescribed source-only/ProjectSandbox native selector passed 7 tests with 13 owned creations and zero residue. The existing `io.runtime.test.ts` real semantic-role selector passed 1 selected test (27 unrelated cases skipped) with three owned creations and zero residue; it includes real handshake/source update and the failure/frame variants. The fresh deterministic `corepack pnpm check --force --summarize` passed 32/32 tasks with zero cached in 8m30s on 2026-10-17 (`.turbo/runs/3Kp7zwaCDCkqZ2HHnBNgZLtkDga.json`). These are local results only: 489/490/504/525 retain their existing integrated/hosted obligations, and no cloud, host, CI or deployment proof is claimed.
+- Removal and docs: deleted the old sources/declarations and exact policy entries; updated architecture, code architecture, testing, local development and 514's ownership assessment. Existing adapter, synchronization, path/bound, failure, native source-only and passive-observation assertions remain with their owners.
+- Open questions: none. Debug residue: temporary local build/typecheck/native logs under `/tmp` are removed before delivery; the native fixture verified no owned containers remain. Delivery SHA and remote verification are in the final report. Follow-ups: no required 535 behavior or proof deferred.

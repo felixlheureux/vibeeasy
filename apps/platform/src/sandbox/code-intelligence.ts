@@ -22,7 +22,7 @@ import {
 import {
   decodeSemanticFailure,
   SAFE_SEMANTIC_FAILURES,
-} from "../../semantic/failure.mjs";
+} from "../../semantic/failure.mts";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { CodeIntelligenceRuntime } from "../ide/code-intelligence.js";
@@ -33,7 +33,7 @@ import { MAX_OUTPUT_BYTES, PROJECT_DIR, waitForRolePort } from "./processes.js";
 import { getProjectSandbox } from "./runtime.js";
 import { WorkspaceManager } from "./workspace.js";
 
-const SEMANTIC_SCRIPT = "/opt/vibeeasy-code-intelligence/outline-server.mjs";
+const SEMANTIC_SCRIPT = "/opt/vibeeasy-code-intelligence/outline-server.mts";
 
 const MAX_SEMANTIC_RESPONSE_BYTES =
   Math.max(

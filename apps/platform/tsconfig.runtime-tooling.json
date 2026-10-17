@@ -7,5 +7,5 @@
     "erasableSyntaxOnly": true,
     "types": ["node"]
   },
-  "include": ["sandbox-native/**/*.mts", "migration-tooling/**/*.mts", "build-tooling/**/*.mts", "image-tooling/**/*.mts"]
+  "include": ["sandbox-native/**/*.mts", "migration-tooling/**/*.mts", "build-tooling/**/*.mts", "image-tooling/**/*.mts", "semantic/**/*.mts"]
 }

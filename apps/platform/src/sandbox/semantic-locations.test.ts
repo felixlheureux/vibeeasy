@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeLocations } from "../../semantic/locations.mjs";
+import { normalizeLocations } from "../../semantic/locations.mts";
 
 const range = {
   start: { line: 0, character: 2 },
@@ -81,6 +81,22 @@ describe("semantic location normalization", () => {
           {
             ...inside,
             range: { start: { line: -1, character: 0 }, end: range.end },
+          },
+        ],
+        "/workspace/project",
+        2,
+        async (path: string) => path,
+      ),
+    ).rejects.toThrow("invalid_semantic_range");
+    await expect(
+      normalizeLocations(
+        [
+          {
+            ...inside,
+            range: {
+              start: { line: Number.MAX_SAFE_INTEGER, character: 0 },
+              end: range.end,
+            },
           },
         ],
         "/workspace/project",

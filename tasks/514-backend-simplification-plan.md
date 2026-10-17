@@ -154,7 +154,7 @@ Each migration includes the [design review](../docs/task-authoring.md#design-rev
 | O03, config/resources | 491/503/492/489; 516 removes archive state, no new compatibility flags |
 | O04, release resource lifecycle | 524 inventory; future proper deletion remains separately authorized |
 | O05, performance | Local 324–337 uses the current baseline independently of later hosted acceptance; cloud 339–345 retains its queue slot and scope. No weaker assertions or arbitrary target |
-| O06, maintainability/docs | 531–535 close checked-tooling gaps and review the changed boundaries; every child reconciles its owning docs; this parent links common decisions once |
+| O06, maintainability/docs | 531–535 own checked-tooling enforcement, direct-Node migrations and boundary review; 535 closes the remaining substantial runtime JavaScript exceptions; every child reconciles its owning docs; this parent links common decisions once |
 
 Closure evidence must map removed coordinator/maintenance, generic effect fencing, dev DB snapshots, archive/Git durability, Project archival and custom DB client to the retained behavior/proof owner. Record any justified independent mechanism that remains. Small pure policy modules are acceptable; relocated duplication and a large mode-driven manager are not completion.
 

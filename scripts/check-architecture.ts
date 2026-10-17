@@ -70,12 +70,6 @@ function isSourceFile(path: string) {
 // are exact paths: adding a neighbor or removing one without updating the policy
 // is a check failure. Raw test workers remain test fixtures, not image tooling.
 const legacyJavaScript = {
-  "apps/platform/semantic/diagnostics.mjs": "535 semantic tooling",
-  "apps/platform/semantic/failure.mjs": "535 semantic tooling",
-  "apps/platform/semantic/locations.mjs": "535 semantic tooling",
-  "apps/platform/semantic/outline-server.mjs": "535 semantic tooling",
-  "apps/platform/semantic/outline.mjs": "535 semantic tooling",
-  "apps/platform/semantic/synchronization.mjs": "535 semantic tooling",
   "apps/platform/tests/runtime/workflow-proof-worker.js":
     "raw Worker test fixture",
   "apps/platform/tests/support/namespace-ownership.mjs":

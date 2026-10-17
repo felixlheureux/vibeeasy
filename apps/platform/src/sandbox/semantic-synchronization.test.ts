@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createProjectLoadTracker,
   createSourceSynchronizer,
-} from "../../semantic/synchronization.mjs";
+} from "../../semantic/synchronization.mts";
 
 const begin = (token: string) => ({
   token,

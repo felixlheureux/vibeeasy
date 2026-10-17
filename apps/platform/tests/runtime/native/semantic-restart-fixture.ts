@@ -114,7 +114,7 @@ export async function assertSemanticRestart(
       "semantic",
       input([
         "node",
-        "/opt/vibeeasy-code-intelligence/outline-server.mjs",
+        "/opt/vibeeasy-code-intelligence/outline-server.mts",
         generation,
         ...settings,
       ]),
@@ -219,7 +219,7 @@ export async function assertSemanticRestart(
   // Negative requests use the actual pinned language server. Only this owned
   // container's sidecar method is changed; no production hook or fake LS.
   await stub.stopRole("semantic", Date.now() + 10000, next?.id);
-  const script = "/opt/vibeeasy-code-intelligence/outline-server.mjs";
+  const script = "/opt/vibeeasy-code-intelligence/outline-server.mts";
   await fixtureCommand(privilegedStub, [
     "node",
     "-e",
@@ -248,7 +248,7 @@ export async function assertSemanticRestart(
   const evidence = JSON.stringify(projectPrivateError(error).evidence);
   expect(evidence).toContain("-32601");
   expect(evidence).toContain("semantic.sidecar.lsp.response");
-  expect(evidence).toContain("outline-server.mjs");
+  expect(evidence).toContain("outline-server.mts");
   const events: Record<string, unknown>[] = [];
   const sink = {
     log: (e: Record<string, unknown>) => events.push(e),
@@ -289,10 +289,50 @@ export async function assertSemanticRestart(
       failure: { nodes: [expect.objectContaining({ rpc_code: -32601 })] },
     });
   await stub.stopRole("semantic", Date.now() + 10000);
+  // Real stdio frames from a malformed and then a truncated child must settle
+  // the initialization request; neither may leave health waiting for its timer.
+  const protocolFixture =
+    "/opt/vibeeasy-code-intelligence/protocol-fixture.mjs";
   await fixtureCommand(privilegedStub, [
     "node",
     "-e",
-    `const fs=require('node:fs'); const p=${JSON.stringify(script)}; fs.renameSync(p+'.fixture-original',p); fs.renameSync('/workspace/project/node_modules/typescript','/workspace/project/node_modules/typescript.fixture-original');`,
+    `const fs=require('node:fs'); const p=${JSON.stringify(script)}; fs.renameSync(p+'.fixture-original',p); const text=fs.readFileSync(p,'utf8'); fs.writeFileSync(p+'.fixture-original',text); fs.writeFileSync(p,text.replace('/opt/vibeeasy-code-intelligence/node_modules/typescript-language-server/lib/cli.mjs',${JSON.stringify(protocolFixture)})); fs.writeFileSync(${JSON.stringify(protocolFixture)},${JSON.stringify("process.stdout.write('Content-Length: nope\\r\\n\\r\\n'); setInterval(() => {}, 1000);")});`,
+  ]);
+  await start(false);
+  const malformed = await stub.fetchSemantic(
+    new Request("http://localhost:5174/health"),
+  );
+  expect(await malformed.json()).toMatchObject({
+    ready: false,
+    failure: {
+      phase: "lsp.frame",
+      nodes: [
+        expect.objectContaining({ reason: "language_server_frame_invalid" }),
+      ],
+    },
+  });
+  await stub.stopRole("semantic", Date.now() + 10000);
+  await fixtureCommand(privilegedStub, [
+    "node",
+    "-e",
+    `require('node:fs').writeFileSync(${JSON.stringify(protocolFixture)},${JSON.stringify("process.stdout.write('Content-Length: 100\\r\\n\\r\\n{', () => process.exit(0));")});`,
+  ]);
+  await start(false);
+  const truncated = await stub.fetchSemantic(
+    new Request("http://localhost:5174/health"),
+  );
+  expect(await truncated.json()).toMatchObject({
+    ready: false,
+    failure: {
+      phase: "lsp.process",
+      nodes: [expect.objectContaining({ reason: "language_server_stopped" })],
+    },
+  });
+  await stub.stopRole("semantic", Date.now() + 10000);
+  await fixtureCommand(privilegedStub, [
+    "node",
+    "-e",
+    `const fs=require('node:fs'); const p=${JSON.stringify(script)}; fs.renameSync(p+'.fixture-original',p); fs.unlinkSync(${JSON.stringify(protocolFixture)}); fs.renameSync('/workspace/project/node_modules/typescript','/workspace/project/node_modules/typescript.fixture-original');`,
   ]);
   await start(false);
   const health = await stub.fetchSemantic(

@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [535](535-typed-semantic-runtime-tooling.md).**
+**Next: [499](499-resumable-workspace-exec.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -17,10 +17,6 @@ Completed local test-performance track: [323](323-test-performance-without-cover
 ## 3. Checked runtime tooling and design review — after 337
 
 [514](514-backend-simplification-plan.md#checked-tooling-and-design-drift-correction) records the inspected gap and bounded ownership map. Establish extension-independent checks, then migrate each image-owned runtime group to checked TypeScript with direct Node execution, retained failure/ownership proof and deletion of old sources/declaration mirrors. No runtime compiler, generic framework, deployment or moved cloud acceptance. Preserve the accepted local test-performance graph and use focused iteration plus one fresh final gate.
-
-| Task | Outcome | Human hold |
-| --- | --- | --- |
-| [535](535-typed-semantic-runtime-tooling.md) | Type the semantic bridge and remove the remaining runtime exceptions. | — |
 
 ## 4. Reliable workspaces and durable source — resume after checked tooling
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeSymbols } from "../../semantic/outline.mjs";
+import { normalizeSymbols } from "../../semantic/outline.mts";
 
 const uri = "file:///workspace/project/src/a.ts";
 const range = {
@@ -56,5 +56,31 @@ describe("semantic outline normalization", () => {
       normalizeSymbols([symbol("a"), symbol("b")], "src/a.ts", uri, limits)
         .truncated,
     ).toBe(false);
+  });
+
+  it("omits provider ranges that cannot become safe one-based positions", () => {
+    expect(
+      normalizeSymbols(
+        [
+          {
+            ...symbol("bad"),
+            range: {
+              start: { line: Number.MAX_SAFE_INTEGER, character: 0 },
+              end: range.end,
+            },
+          },
+          symbol("good"),
+        ],
+        "src/a.ts",
+        uri,
+        limits,
+      ),
+    ).toMatchObject({ symbols: [{ name: "good" }] });
+  });
+
+  it("rejects a malformed document-symbol response instead of claiming an empty outline", () => {
+    expect(() =>
+      normalizeSymbols({ name: "not an array" }, "src/a.ts", uri, limits),
+    ).toThrow("invalid_semantic_symbol");
   });
 });

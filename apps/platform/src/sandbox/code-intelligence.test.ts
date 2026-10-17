@@ -10,7 +10,7 @@ import {
   decodeSemanticFailure,
   languageServerFailure,
   semanticFailureDiagnostic,
-} from "../../semantic/failure.mjs";
+} from "../../semantic/failure.mts";
 import { projectPrivateError } from "../errors.js";
 import { createMcpToolRunner } from "../mcp/runner.js";
 import { Telemetry } from "../observability.js";
@@ -20,7 +20,7 @@ import { WorkspaceManager } from "./workspace.js";
 
 const semanticCommand = () => [
   "node",
-  "/opt/vibeeasy-code-intelligence/outline-server.mjs",
+  "/opt/vibeeasy-code-intelligence/outline-server.mts",
   crypto.randomUUID(),
   ...[
     5174,

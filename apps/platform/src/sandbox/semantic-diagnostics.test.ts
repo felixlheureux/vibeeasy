@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   discoverDiagnosticFiles,
   normalizeTsDiagnostics,
-} from "../../semantic/diagnostics.mjs";
+} from "../../semantic/diagnostics.mts";
 
 const exec = promisify(execFile);
 
