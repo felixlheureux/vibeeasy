@@ -13,7 +13,7 @@ import {
   applyMigrations,
   inspectLedger,
   runOfficialCf,
-} from "../../apps/platform/migration-tooling/runner.mjs";
+} from "../../apps/platform/migration-tooling/runner.mts";
 import { CloudflareD1 } from "../../apps/platform/src/deployments/cloudflare-d1.js";
 import {
   cloudflareProductionUploadMetadata,

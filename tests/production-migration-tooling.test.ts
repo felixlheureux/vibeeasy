@@ -12,10 +12,11 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   diagnosticFrame,
+  inspectLedger,
   readBundle,
   runOfficialCf,
   validateCompatibility,
-} from "../apps/platform/migration-tooling/runner.mjs";
+} from "../apps/platform/migration-tooling/runner.mts";
 import { MIGRATION_LIMITS } from "../apps/platform/src/deployments/migration-bundle.js";
 import { projectPrivateError } from "../apps/platform/src/errors.js";
 import {
@@ -142,12 +143,39 @@ it("retains bounded child-process output-limit failure instead of a generic reje
     code: "ENOBUFS",
   });
 });
+it("rejects malformed official ledger rows without leaking provider data", () => {
+  const cli = cliFixture(`
+    const sql = process.argv.join(' ');
+    process.stdout.write(JSON.stringify([{ success: true, results: [
+      { name: sql.includes('sqlite_master') ? 'd1_migrations' : 'SQL_CANARY', secret: 'synthetic-token-canary' }
+    ] }]));
+  `);
+  let failure: unknown;
+  try {
+    inspectLedger(
+      cli,
+      credentials,
+      providerId,
+      MIGRATION_LIMITS.count,
+      Date.now() + 5000,
+    );
+  } catch (error) {
+    failure = error;
+  }
+  expect(failure).toBeInstanceOf(Error);
+  const evidence = projectPrivateError(
+    migrationDiagnostic(new TextEncoder().encode(diagnosticFrame(failure))),
+  ).evidence;
+  expect(JSON.stringify(evidence)).not.toMatch(
+    /SQL_CANARY|synthetic-token-canary/,
+  );
+});
 it("emits compatibility evidence from the actual runner child before official apply", () => {
   const result = spawnSync(
     process.execPath,
     [
       "--disable-warning=ExperimentalWarning",
-      "apps/platform/migration-tooling/runner.mjs",
+      "apps/platform/migration-tooling/runner.mts",
     ],
     {
       input: JSON.stringify({
@@ -167,6 +195,28 @@ it("emits compatibility evidence from the actual runner child before official ap
     message: "SQLite rejected production migration compatibility",
     fields: { phase: "migration.compatibility", code: "ERR_SQLITE_ERROR" },
   });
+  expect(result.stdout).toBe("");
+  expect(result.stderr).not.toContain("SQL_CANARY");
+});
+it("rejects malformed child input before SQL or CLI work without echoing it", () => {
+  const result = spawnSync(
+    process.execPath,
+    ["apps/platform/migration-tooling/runner.mts"],
+    {
+      input: JSON.stringify({
+        action: "apply",
+        files: [{ name: "0001_bad.sql", sql: { secret: "SQL_CANARY" } }],
+        deadlineMs: Date.now() + 5000,
+      }),
+      encoding: "utf8",
+      maxBuffer: MIGRATION_DIAGNOSTIC_BYTES,
+    },
+  );
+  expect(result.status).toBe(1);
+  const evidence = projectPrivateError(
+    migrationDiagnostic(new TextEncoder().encode(result.stderr)),
+  ).evidence;
+  expect(evidence.nodes[0]?.fields).toMatchObject({ phase: "migration.cli" });
   expect(result.stdout).toBe("");
   expect(result.stderr).not.toContain("SQL_CANARY");
 });

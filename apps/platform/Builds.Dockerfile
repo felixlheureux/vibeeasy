@@ -16,7 +16,7 @@ RUN node /tmp/prefetch-app.mjs /tmp/app-v1.json && node /tmp/prefetch-app.mjs /t
 RUN mkdir -p /home/node/.cache && cp -a /root/.cache/pnpm /home/node/.cache/pnpm && chown -R 1000:1000 /home/node/.cache
 COPY apps/platform/build-tooling/runner.mjs /opt/build-tooling/runner.mjs
 COPY apps/platform/build-tooling/astro-profile.mjs /opt/build-tooling/astro-profile.mjs
-COPY apps/platform/migration-tooling/runner.mjs /opt/migration-tooling/runner.mjs
+COPY apps/platform/migration-tooling/runner.mts /opt/migration-tooling/runner.mts
 COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 WORKDIR /workspace
 ENTRYPOINT ["/usr/bin/tini", "-s", "--"]

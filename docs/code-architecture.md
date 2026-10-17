@@ -473,6 +473,11 @@ Apply, independent observation and cleanup/persistence failures remain separate
 causes. Neither process evidence nor diagnostic delivery changes synced apply
 admission or PostgreSQL provenance, and no uncertain SQL is replayed.
 
+The isolated checked `migration-tooling/runner.mts` owns immutable Git bundle
+reading, SQLite authorization and official CLI execution. The migration image
+runs it directly; the Builds image imports its same `readBundle` function.
+Deployment services retain applicability, admission and settlement policy.
+
 Candidate health retains at most first-distinct/final bounded probe errors and
 one terminal summary through the existing deployment capture. Status/type/body/
 JSON/schema/transport and cleanup phases stay distinct without health-body or
@@ -530,7 +535,7 @@ Keep container execution simple. With the current Node 24.21.0 image pin, erasab
 
 Small tool-consumed configs, raw runtime fixtures, generated output and vendor files can legitimately remain JavaScript. Explicitly distinguish the existing independent runner/dashboard surface; this platform policy does not authorize its rewrite. Exceptions identify exact paths and purpose, not whole-directory permission to add untyped business/runtime logic. Production import rules must not depend on choosing a particular JS/TS extension.
 
-[531](../tasks/531-enforce-checked-runtime-tooling.md) enforces source classification and image-tooling compiler membership in `check:architecture`. It scans maintained app, package, config and script source across JS/TS extensions. The retained JavaScript inventory is exact path based: migration belongs to [533](../tasks/533-typed-migration-tooling.md), build/prefetch to [534](../tasks/534-typed-build-and-prefetch-tooling.md), and semantic helpers to [535](../tasks/535-typed-semantic-runtime-tooling.md). Raw Worker/native test fixtures have separate exact entries. Adding an unchecked neighbor or leaving a stale entry fails. Image-owned TypeScript implementations must appear in a resolved strict `noEmit` program reached by the root check graph. The six native process helpers use `apps/platform/tsconfig.runtime-tooling.json`, invoked by Platform `typecheck` and root `check`; their private contract is `sandbox-native/native-types.mts`. Each remaining migration removes its own temporary JavaScript entries and declaration mirrors. The remaining JavaScript implementations are untyped until those migrations.
+[531](../tasks/531-enforce-checked-runtime-tooling.md) enforces source classification and image-tooling compiler membership in `check:architecture`. It scans maintained app, package, config and script source across JS/TS extensions. The retained JavaScript inventory is exact path based: build/prefetch belongs to [534](../tasks/534-typed-build-and-prefetch-tooling.md), and semantic helpers to [535](../tasks/535-typed-semantic-runtime-tooling.md). Raw Worker/native test fixtures have separate exact entries. Adding an unchecked neighbor or leaving a stale entry fails. Image-owned TypeScript implementations must appear in a resolved strict `noEmit` program reached by the root check graph. The six native process helpers and the isolated migration runner use `apps/platform/tsconfig.runtime-tooling.json`, invoked by Platform `typecheck` and root `check`; the native helpers' private contract is `sandbox-native/native-types.mts`. The migration runner's `readBundle` is imported by the Builds image, while the Migrations image executes the same checked source directly with Node. Each remaining migration removes its own temporary JavaScript entries and declaration mirrors. The remaining JavaScript implementations are untyped until those migrations.
 
 The scanner excludes the independent `runner-dashboard`, generated application templates, disposable cloud provider fixtures and tool-consumed Astro configs from maintained Platform source classification. Those files retain their own owners; the exclusions do not admit JavaScript helpers in Platform app/package/script roots.
 

@@ -18,7 +18,7 @@ import {
 } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { readBundle } from "../migration-tooling/runner.mjs";
+import { readBundle } from "../migration-tooling/runner.mts";
 
 const fail = () => {
   throw new Error("build_runner_rejected");

@@ -17,20 +17,120 @@ import { join } from "node:path";
 import { constants, DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
+// The image has no repository packages. This is the private structural input
+// consumed from the deployment bundle's checked JSON contract.
+interface MigrationFile {
+  name: string;
+  sql: string;
+}
+
+interface Limits {
+  count: number;
+  fileBytes: number;
+  totalBytes: number;
+}
+interface Credentials {
+  accountId: string;
+  apiToken: string;
+}
+interface DiagnosticFrame {
+  phase: string;
+  reason: string;
+  code: string | null;
+  sqlite_code: number | null;
+  provider_code: number | null;
+  status: number | null;
+  exit_code: number | null;
+  signal: string | null;
+}
+type FramedError = Error & { frames: DiagnosticFrame[] };
+type ProcessResult = {
+  stderr?: string | Buffer;
+  status: number | null;
+  signal: NodeJS.Signals | null;
+};
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+function frames(value: unknown): DiagnosticFrame[] | null {
+  const candidate = record(value)?.frames;
+  return Array.isArray(candidate) && candidate.every(isFrame)
+    ? candidate
+    : null;
+}
+function isFrame(value: unknown): value is DiagnosticFrame {
+  const item = record(value);
+  return (
+    !!item &&
+    typeof item.phase === "string" &&
+    typeof item.reason === "string" &&
+    (item.code === null || typeof item.code === "string") &&
+    (item.sqlite_code === null || typeof item.sqlite_code === "number") &&
+    (item.provider_code === null || typeof item.provider_code === "number") &&
+    (item.status === null || typeof item.status === "number") &&
+    (item.exit_code === null || typeof item.exit_code === "number") &&
+    (item.signal === null || typeof item.signal === "string")
+  );
+}
+function requiredRecord(value: unknown): Record<string, unknown> {
+  const item = record(value);
+  if (!item) failure();
+  return item;
+}
+function requiredString(value: unknown): string {
+  if (typeof value !== "string") failure();
+  return value;
+}
+function requiredInteger(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
+    failure();
+  return value;
+}
+function requiredFiles(value: unknown): MigrationFile[] {
+  if (!Array.isArray(value)) failure();
+  return value.map((entry: unknown) => {
+    const file = requiredRecord(entry);
+    return { name: requiredString(file.name), sql: requiredString(file.sql) };
+  });
+}
+function requiredLimits(value: unknown): Limits {
+  const limits = requiredRecord(value);
+  return {
+    count: requiredInteger(limits.count),
+    fileBytes: requiredInteger(limits.fileBytes),
+    totalBytes: requiredInteger(limits.totalBytes),
+  };
+}
+
 // Private protocol: no SQL, result rows, provider bodies or arbitrary stderr text.
-function evidence(error, phase, reason, result) {
-  const code = error?.code;
-  const errno = error?.errcode;
-  const providerBody = /Body: (\{[\s\S]*\})/.exec(result?.stderr ?? "")?.[1];
+function evidence(
+  error: unknown,
+  phase: string,
+  reason: string,
+  result?: ProcessResult,
+): DiagnosticFrame {
+  const details = record(error);
+  const code = details?.code;
+  const errno = details?.errcode;
+  const stderr =
+    typeof result?.stderr === "string"
+      ? result.stderr
+      : (result?.stderr?.toString() ?? "");
+  const providerBody = /Body: (\{[\s\S]*\})/.exec(stderr)?.[1];
   let providerCode = null;
   try {
-    const body = JSON.parse(providerBody ?? "null");
-    const value = body?.errors?.[0]?.code;
-    if (Number.isSafeInteger(value) && value >= 0) providerCode = value;
+    const body: unknown = JSON.parse(providerBody ?? "null");
+    const errors = record(body)?.errors;
+    const value = Array.isArray(errors) ? record(errors[0])?.code : undefined;
+    if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
+      providerCode = value;
   } catch {
     /* Unstructured provider text is intentionally omitted. */
   }
-  const status = /Status code: ([1-5]\d{2})\b/.exec(result?.stderr ?? "");
+  const status = /Status code: ([1-5]\d{2})\b/.exec(stderr);
   return {
     phase,
     reason,
@@ -39,38 +139,48 @@ function evidence(error, phase, reason, result) {
       /^(?:E[A-Z0-9_]{1,40}|ERR_[A-Z0-9_]{1,40})$/.test(code)
         ? code
         : null,
-    sqlite_code: Number.isSafeInteger(errno) ? errno : null,
+    sqlite_code: Number.isSafeInteger(errno) ? (errno as number) : null,
     provider_code: providerCode,
     status: status ? Number(status[1]) : null,
-    exit_code: Number.isInteger(result?.status) ? result.status : null,
-    signal: /^SIG[A-Z0-9]{1,12}$/.test(result?.signal ?? "")
-      ? result.signal
-      : null,
+    exit_code:
+      typeof result?.status === "number" && Number.isInteger(result.status)
+        ? result.status
+        : null,
+    signal:
+      result?.signal && /^SIG[A-Z0-9]{1,12}$/.test(result.signal)
+        ? result.signal
+        : null,
   };
 }
-function diagnosticError(error, phase, reason, result) {
+function diagnosticError(
+  error: unknown,
+  phase: string,
+  reason: string,
+  result?: ProcessResult,
+): FramedError {
   const wrapped = new Error("migration_runner_rejected", { cause: error });
-  wrapped.frames = error?.frames ?? [evidence(error, phase, reason, result)];
-  return wrapped;
+  return Object.assign(wrapped, {
+    frames: frames(error) ?? [evidence(error, phase, reason, result)],
+  });
 }
-export function diagnosticFrame(error) {
+export function diagnosticFrame(error: unknown): string {
   return JSON.stringify({
     version: 1,
-    failures: (error?.frames ?? [evidence(error, "input", "rejected")]).slice(
+    failures: (frames(error) ?? [evidence(error, "input", "rejected")]).slice(
       0,
       4,
     ),
   });
 }
-const failure = () => {
+function failure(): never {
   throw new Error("migration_runner_rejected");
-};
-const safeName = (name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name);
+}
+const safeName = (name: string) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name);
 
 /** SQLite parses and authorizes SQL; no regex SQL parser or customer scripts. */
-export function validateCompatibility(files) {
+export function validateCompatibility(files: readonly MigrationFile[]): void {
   const db = new DatabaseSync(":memory:", { allowExtension: false });
-  let primary;
+  let primary: FramedError | undefined;
   try {
     for (const file of files) {
       const created = new Set();
@@ -118,18 +228,24 @@ export function validateCompatibility(files) {
       "migration_runner_rejected",
       { cause: primary },
     );
-    combined.frames = [...primary.frames, ...cleanup.frames];
-    primary = combined;
+    primary = Object.assign(combined, {
+      frames: [...primary.frames, ...cleanup.frames],
+    });
   }
   if (primary) throw primary;
 }
 
 /** Only restored immutable source; plumbing never runs filters, hooks or package scripts. */
-export function readBundle(root, sha, limits, deadlineMs) {
+export function readBundle(
+  root: string,
+  sha: string,
+  limits: Limits,
+  deadlineMs: number,
+): MigrationFile[] {
   if (!/^[0-9a-f]{40}$/.test(sha)) failure();
   for (const directory of [root, join(root, ".git"), join(root, "migrations")])
     if (!lstatSync(directory).isDirectory()) failure();
-  const git = (...args) => {
+  const git = (...args: string[]): Buffer => {
     const result = spawnSync(
       "git",
       ["--no-replace-objects", "--git-dir", join(root, ".git"), ...args],
@@ -158,7 +274,7 @@ export function readBundle(root, sha, limits, deadlineMs) {
   };
   if (git("rev-parse", "HEAD").toString().trim() !== sha) failure();
   const directory = opendirSync(join(root, "migrations"));
-  const names = [];
+  const names: string[] = [];
   try {
     for (;;) {
       const entry = directory.readSync();
@@ -221,7 +337,13 @@ export function readBundle(root, sha, limits, deadlineMs) {
 }
 
 /** cf only runs in a newly created platform directory with platform-owned config. */
-export function runOfficialCf(cli, credentials, databaseId, args, deadlineMs) {
+export function runOfficialCf(
+  cli: string,
+  credentials: Credentials,
+  databaseId: string,
+  args: (directory: string) => string[],
+  deadlineMs: number,
+): unknown {
   if (
     !/^[0-9a-f-]{36}$/.test(databaseId) ||
     !/^[0-9a-f]{32}$/.test(credentials.accountId) ||
@@ -229,8 +351,8 @@ export function runOfficialCf(cli, credentials, databaseId, args, deadlineMs) {
   )
     failure();
   const directory = mkdtempSync(join(tmpdir(), "vibeeasy-migration-"));
-  let primary;
-  let value;
+  let primary: FramedError | undefined;
+  let value: unknown;
   try {
     writeFileSync(
       join(directory, "cloudflare.config.ts"),
@@ -275,26 +397,28 @@ export function runOfficialCf(cli, credentials, databaseId, args, deadlineMs) {
       "migration_runner_rejected",
       { cause: primary },
     );
-    combined.frames = [...primary.frames, ...cleanup.frames];
-    primary = combined;
+    primary = Object.assign(combined, {
+      frames: [...primary.frames, ...cleanup.frames],
+    });
   }
   if (primary) throw primary;
   return value;
 }
 export function applyMigrations(
-  cli,
-  credentials,
-  databaseId,
-  files,
-  deadlineMs,
-) {
+  cli: string,
+  credentials: Credentials,
+  databaseId: unknown,
+  files: readonly MigrationFile[],
+  deadlineMs: number,
+): void {
   if (files.some((file) => !safeName(file.name) || file.sql.includes("\0")))
     failure();
   validateCompatibility(files);
+  const id = requiredString(databaseId);
   runOfficialCf(
     cli,
     credentials,
-    databaseId,
+    id,
     (directory) => {
       const migrations = join(directory, "migrations");
       mkdirSync(migrations);
@@ -304,7 +428,7 @@ export function applyMigrations(
         "d1",
         "migrations",
         "apply",
-        databaseId,
+        id,
         "--dir",
         migrations,
         "--table",
@@ -314,8 +438,14 @@ export function applyMigrations(
     deadlineMs,
   );
 }
-export function inspectLedger(cli, credentials, databaseId, limit, deadlineMs) {
-  const query = (sql) =>
+export function inspectLedger(
+  cli: string,
+  credentials: Credentials,
+  databaseId: string,
+  limit: number,
+  deadlineMs: number,
+): string[] {
+  const query = (sql: string) =>
     runOfficialCf(
       cli,
       credentials,
@@ -326,22 +456,24 @@ export function inspectLedger(cli, credentials, databaseId, limit, deadlineMs) {
   const results = query(
     "SELECT name FROM sqlite_master WHERE type='table' AND name='d1_migrations'",
   );
-  if (
-    !Array.isArray(results) ||
-    !results[0]?.success ||
-    !Array.isArray(results[0].results)
-  )
-    failure();
-  if (results[0].results.length === 0) return [];
+  const first = Array.isArray(results) ? record(results[0]) : null;
+  if (first?.success !== true || !Array.isArray(first.results)) failure();
+  if (first.results.length === 0) return [];
   const ledger = query(
     `SELECT name FROM d1_migrations ORDER BY id LIMIT ${limit + 1}`,
   );
-  const names = ledger[0]?.results?.map((row) => row.name);
+  const entry = Array.isArray(ledger) ? record(ledger[0]) : null;
+  const rows = entry?.results;
+  const names = Array.isArray(rows)
+    ? rows.map((row: unknown) => record(row)?.name)
+    : null;
   if (
-    !ledger[0]?.success ||
-    !Array.isArray(names) ||
+    entry?.success !== true ||
+    names === null ||
     names.length > limit ||
-    names.some((name) => !safeName(name)) ||
+    !names.every(
+      (name): name is string => typeof name === "string" && safeName(name),
+    ) ||
     new Set(names).size !== names.length
   )
     failure();
@@ -354,42 +486,44 @@ if (
 ) {
   let phase = "input";
   try {
-    const input = JSON.parse(readFileSync(0, "utf8"));
+    const input: Record<string, unknown> = requiredRecord(
+      JSON.parse(readFileSync(0, "utf8")),
+    );
     phase =
       input.action === "read"
         ? "source"
         : input.action === "apply" || input.action === "ledger"
           ? "cli"
           : "input";
-    let result;
+    let result: unknown;
     if (input.action === "read")
       result = readBundle(
         "/workspace/project",
-        input.sha,
-        input.limits,
-        input.deadlineMs,
+        requiredString(input.sha),
+        requiredLimits(input.limits),
+        requiredInteger(input.deadlineMs),
       );
     else {
       const credentials = {
-        accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-        apiToken: process.env.CLOUDFLARE_API_TOKEN,
+        accountId: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
+        apiToken: process.env.CLOUDFLARE_API_TOKEN ?? "",
       };
       const cli = "/opt/vibeeasy-migrations/node_modules/cf/bin/cf";
       if (input.action === "ledger")
         result = inspectLedger(
           cli,
           credentials,
-          input.databaseId,
-          input.limit,
-          input.deadlineMs,
+          requiredString(input.databaseId),
+          requiredInteger(input.limit),
+          requiredInteger(input.deadlineMs),
         );
       else if (input.action === "apply") {
         applyMigrations(
           cli,
           credentials,
           input.databaseId,
-          input.files,
-          input.deadlineMs,
+          requiredFiles(input.files),
+          requiredInteger(input.deadlineMs),
         );
         result = null;
       } else failure();

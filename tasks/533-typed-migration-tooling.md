@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [532](532-typed-native-process-tooling.md)
 **Open questions:** none
@@ -46,11 +46,11 @@ The shared bundle reader and migration entry point belong to this one existing m
 
 ## Behavior and acceptance
 
-- [ ] AC1: The runner implementation is strict-checked and executes directly in both consuming image layouts; consumers use its checked contract without a handwritten mirror.
-- [ ] AC2: Real local SQLite authorizer and migration fixture cases retain exact acceptance/rejection, immutable input and ledger behavior.
-- [ ] AC3: Malformed bundle/CLI responses, denied SQL and failed migration/cleanup preserve the current bounded diagnostic and secret-handling assertions.
-- [ ] AC4: Both migration and build callers resolve the same migrated bundle reader; old JS/declaration paths, compatibility aliases and the last migration-tooling exception are removed.
-- [ ] AC5: Review evidence distinguishes deployment policy from runner mechanism and maps all changed error/validation branches to retained proof.
+- [x] AC1: The runner implementation is strict-checked and executes directly in both consuming image layouts; consumers use its checked contract without a handwritten mirror.
+- [x] AC2: Real local SQLite authorizer and migration fixture cases retain exact acceptance/rejection, immutable input and ledger behavior.
+- [x] AC3: Malformed bundle/CLI responses, denied SQL and failed migration/cleanup preserve the current bounded diagnostic and secret-handling assertions.
+- [x] AC4: Both migration and build callers resolve the same migrated bundle reader; old JS/declaration paths, compatibility aliases and the last migration-tooling exception are removed.
+- [x] AC5: Review evidence distinguishes deployment policy from runner mechanism and maps all changed error/validation branches to retained proof.
 
 | Scenario / criterion | Expected result | Proof owner |
 | --- | --- | --- |
@@ -90,15 +90,11 @@ Follow the [completion and Git delivery procedure](../docs/task-authoring.md#com
 
 ## Completion record
 
-Not started. Fill with concise, reproducible evidence during execution:
-
-- Starting state: branch / base / target / predecessor / unrelated changes.
-- Implemented: AC → observable result and authoritative owner.
-- Design review: actual caller/owner map, runtime and compiler entry points, changed validation/failure/cleanup branches, removed duplication and resolved deviations.
-- Research: exact installed pins / official source / consequence where applicable.
-- Verification: commands / discovered cases / candidate or image / results; distinguish local proof from existing external obligations.
-- Removal and docs: obsolete paths and policy entries removed; retained assertion owners and updated contracts.
-- Open questions: none at completion; otherwise exact blocker, owner and next action.
-- Debug residues: removed or explicit retained reason/next action.
-- Delivery: commit SHA / target / verified remote result in the final report.
-- Follow-ups: independent optional improvements only; no required behavior or proof deferred.
+- Starting state: clean `main` at `67da9a5b` tracking `origin/main`; 531/532 complete, no staged, unstaged or untracked work, and no owned process. The task's last exception, handwritten declaration, two image paths and build import were present.
+- Implemented: AC1/AC4 use one checked `migration-tooling/runner.mts` under the invoked strict `tsconfig.runtime-tooling.json`. Node 24.21.0 runs it directly in Migrations; Builds imports its `readBundle` from the same copied source. The declaration mirror, `.mjs` runner, stale paths and architecture exception are removed. AC2 retains Git HEAD/tree/byte comparison, filename and size bounds, SQLite authorizer and official `cf` migration/ledger mechanism. AC3 validates JSON/stdin and CLI rows as unknown at the runner boundary and retains typed phase, provider code, SQLite errno, exit/signal and aggregate cleanup frames. AC5 keeps deployment applicability/admission/settlement in `ProductionMigrationRunner` and deployment services; the isolated runner owns only bounded execution.
+- Design review: Worker `src/sandbox/production-migration-runner.ts` selects the Migrations entry and owns durable apply admission, unknown compute outcome and cleanup. `build-tooling/runner.mjs` imports only `readBundle`, without a second parser or policy path. The runner's private structural file shape is erased from the image; it accepts the deployment bundle's checked JSON but does not import repository packages at runtime. Invalid child input, CLI JSON and ledger rows reject without SQL, provider body or credential disclosure. Actual SQLite incompatibility still precedes provider-ID validation during apply. No new state, retry or remote effect was added. The existing rootless Docker host helper now reaches both dedicated native configs, matching the foundation fixture.
+- Research: Dockerfiles pin Node `24.21.0`; migration lockfile pins official `cf` `1.0.0-beta.12`; installed TypeScript is `5.9.3`. [Node's versioned TypeScript documentation](https://nodejs.org/download/release/v24.21.0/docs/api/typescript.html) confirms direct erasable `.mts` execution, explicit extensions and erased type imports without tsconfig runtime resolution. [TypeScript `erasableSyntaxOnly`](https://www.typescriptlang.org/tsconfig/erasableSyntaxOnly.html) checks that syntax subset. No dependency was upgraded.
+- Local verification: focused root selector passed 51/51 before the two added malformed-input cases; the updated migration-focused selector passed 30/30. Platform `typecheck` and `check:architecture` passed (310 source files). Migration native lane passed 11/11 on `sha256:eb7220aa367463ffb820924581829ff61f9b48335070abe5bd76d99e0c3b8ed0`, 15 owned creations and zero residue. Builds native lane passed 17/17 on `sha256:f128b58da096f9013b2f0f3c06ab523235e62b7302aca7e946b02b6e15ef2dd2`, 28 owned creations and zero residue. Both image runner byte hashes matched the final source (`7b523b77ad577940a83e672c492840885ad9b5d7235c0ebb87c2e3483b073827`). Fresh final `corepack pnpm check --force --summarize` passed 32/32 tasks, zero cached, in 8m21.794s on the completed candidate; it includes root migration tests 30/30, build tooling tests 23/23, Platform integration and unit suites (unit 660/660) and documentation/static checks. No cloud/provider/host/deployment proof is claimed; those obligations remain with their preassigned owners.
+- Diagnosis and cleanup: the first sandboxed focused run hit subprocess `EPERM`; authorized local subprocess execution passed. The first native run failed before assertions because the two dedicated configs omitted the rootless Docker endpoint and Workerd fell back to inaccessible `/var/run/docker.sock`. A connect-only trace confirmed that boundary; adding the existing `nativeDockerHost()` helper made a selected native case and both full lanes pass. `/tmp/533-connect.log` and `/tmp/533-native.log` are local redacted failure evidence, not repository artifacts. Owned fixture creations were cleaned with zero residue; no debug code or background process remains.
+- Removal and docs: deleted old runner/declaration paths and exception, updated image/caller/provider-test paths and current `code-architecture`, `testing` and `local-development` owners. Retained authorizer, exact bundle, CLI/privacy, RPC, ledger and build assertions; no public schema, configuration bound or migration format changed.
+- Open questions: none. Delivery: completion commit, remote target and verified SHA are reported in the final response. Follow-ups: only the already queued independent checked-tooling tasks; no 533 behavior or proof is deferred.

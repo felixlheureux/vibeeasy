@@ -178,7 +178,7 @@ it.each(["malformed", "oversized", "result"])(
         const write = await state.container.exec([
           "node",
           "-e",
-          "require('node:fs').writeFileSync('/opt/vibeeasy-migrations/runner.mjs', process.argv[1])",
+          "require('node:fs').writeFileSync('/opt/vibeeasy-migrations/runner.mts', process.argv[1])",
           script,
         ]);
         expect(await write.exitCode).toBe(0);

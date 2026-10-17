@@ -73,7 +73,6 @@ const legacyJavaScript = {
   "apps/platform/build-tooling/astro-profile.mjs": "534 build tooling",
   "apps/platform/build-tooling/runner.mjs": "534 build tooling",
   "apps/platform/image-tooling/prefetch-app.mjs": "534 image prefetch",
-  "apps/platform/migration-tooling/runner.mjs": "533 migration tooling",
   "apps/platform/semantic/diagnostics.mjs": "535 semantic tooling",
   "apps/platform/semantic/failure.mjs": "535 semantic tooling",
   "apps/platform/semantic/locations.mjs": "535 semantic tooling",

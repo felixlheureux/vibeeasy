@@ -15,7 +15,7 @@ import { expect, inject, it } from "vitest";
 import {
   applyMigrations,
   inspectLedger,
-} from "../../apps/platform/migration-tooling/runner.mjs";
+} from "../../apps/platform/migration-tooling/runner.mts";
 import {
   DeploymentActivation,
   type ProductionRoutes,

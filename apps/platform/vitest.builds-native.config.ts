@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
-import { prepareNativeImage } from "./tests/runtime/native-container-setup.js";
+import {
+  nativeDockerHost,
+  prepareNativeImage,
+} from "./tests/runtime/native-container-setup.js";
 
 const nativeImage = prepareNativeImage(
   "vibeeasy-deployment-builds-native:local",
@@ -11,6 +14,7 @@ export default defineConfig({
     cloudflareTest({
       main: "./tests/runtime/build-runner-worker.ts",
       miniflare: {
+        containerEngine: nativeDockerHost(),
         compatibilityDate: "2026-09-21",
         compatibilityFlags: [
           "nodejs_compat",

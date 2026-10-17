@@ -104,7 +104,7 @@ export class ProductionMigrationRunner extends DurableObject<Env> {
       [
         "node",
         "--disable-warning=ExperimentalWarning",
-        "/opt/vibeeasy-migrations/runner.mjs",
+        "/opt/vibeeasy-migrations/runner.mts",
       ],
       {
         cwd: "/opt/vibeeasy-migrations",

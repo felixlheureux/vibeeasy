@@ -1,6 +1,9 @@
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
-import { prepareNativeImage } from "./tests/runtime/native-container-setup.js";
+import {
+  nativeDockerHost,
+  prepareNativeImage,
+} from "./tests/runtime/native-container-setup.js";
 
 const nativeImage = prepareNativeImage(
   "vibeeasy-production-migrations-native:local",
@@ -10,6 +13,7 @@ export default defineConfig({
     cloudflareTest({
       main: "./tests/runtime/migration-runner-worker.ts",
       miniflare: {
+        containerEngine: nativeDockerHost(),
         bindings: {
           CLOUDFLARE_ACCOUNT_ID: "1".repeat(32),
           PRODUCTION_D1_API_TOKEN: "owned-offline-migration-canary",
