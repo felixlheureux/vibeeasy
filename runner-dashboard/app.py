@@ -116,7 +116,7 @@ def create_app(config=None, systemd=None):
             return page(request, 'home.html', status_code=400, nav='overview', defaults=saved['form'],
                         notes=saved['form'].get('notes', ''), error=saved['error'], resume=saved['form'].get('resume', ''),
                         sessions=session_choices(saved['form'].get('resume_attempt_id', '')), current=controller.current(), batches=controller.batches(5), selection=controller.next_task())
-        defaults = {"model": "gpt-6-sol", "reasoning": "high", "limit": 1, "task": "", "mode": "queue", "resume_attempt_id": ""}
+        defaults = {"model": "gpt-6-sol", "reasoning": "medium", "limit": 20, "task": "", "mode": "queue", "resume_attempt_id": ""}
         notes = ""
         if resume:
             folder = controller.batch(resume)
@@ -127,11 +127,11 @@ def create_app(config=None, systemd=None):
             latest = controller.journal.latest()
             previous = {}
             if latest.get('kind') == 'instruction':
-                previous = controller.continuation_settings(latest['id'])
+                previous = latest
             elif pending:
                 previous = controller.journal.run(pending['run_id'])
             if previous:
-                defaults.update(previous)
+                defaults['model'] = previous['model']
                 defaults['task'] = previous['explicit_task']
         elif task:
             defaults["task"] = "tasks/" + tasks.task_path(config.repo, task.removeprefix("tasks/")).name
@@ -166,8 +166,8 @@ def create_app(config=None, systemd=None):
     async def start(request: Request):
         form = request.state.form
         try:
-            ident = await run_in_threadpool(controller.start, form.get("model", "gpt-6-sol"), form.get("reasoning", "high"),
-                                            int(form.get("limit", "1")), form.get("task", ""), form.get("notes", ""), form.get('resume', ''), form.get('mode', 'continue'),
+            ident = await run_in_threadpool(controller.start, form.get("model", "gpt-6-sol"), form.get("reasoning", "medium"),
+                                            int(form.get("limit", "20")), form.get("task", ""), form.get("notes", ""), form.get('resume', ''), form.get('mode', 'continue'),
                                             form.get('resume_attempt_id', ''))
         except (ValueError, RuntimeError, OSError) as error:
             draft = controller.journal.save_form('/', form, error)

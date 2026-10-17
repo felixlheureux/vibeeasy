@@ -131,13 +131,15 @@ def test_host_origin_csrf_and_size(environment):
 
 def test_double_start_is_rejected_and_notes_are_private(environment):
     env = environment
-    first = post(env, model='gpt-6-sol', reasoning='high', limit='20', notes='Use this instruction.')
+    first = post(env, model='gpt-6-sol', notes='Use this instruction.')
     second = post(env, notes='Should not replace the active note.')
     assert first.status_code == 303
     assert second.status_code == 400 and 'already active' in second.text
     assert len(env.systemd.launches) == 1
     ident = first.headers['location'].split('/')[-1]
     assert env.controller.journal.run(ident)['notes'] == 'Use this instruction.'
+    assert env.controller.journal.run(ident)['reasoning'] == 'medium'
+    assert env.controller.journal.run(ident)['limit'] == 20
     assert env.controller.journal.path.stat().st_mode & 0o777 == 0o600
     assert not (env.config.repo / 'instructions.txt').exists()
     assert env.client.get(first.headers['location']).status_code == 200
@@ -956,15 +958,20 @@ def test_current_queue_mode_ignores_previous_explicit_assignment(environment, mo
     assert env.controller.journal.run(ident)['status'] == 'blocked'
 
 
-def test_home_retains_instruction_settings_but_starts_with_a_fresh_prompt(environment):
+def test_home_uses_fresh_defaults_and_model_but_explicit_saved_settings_are_preserved(environment):
     env = environment
-    ident = env.controller.start('selected-model', 'medium', 1, '', 'Inspect this checkout', mode='instruction')
+    initial = env.client.get('/').text
+    assert '<option selected>medium</option>' in initial and 'value="20"' in initial
+    ident = env.controller.start('selected-model', 'high', 1, '', 'Inspect this checkout', mode='instruction')
     env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
     env.controller.journal.update_run(ident, status='no_work')
     assert not env.controller.journal.pending()
     response = env.client.get('/')
     assert response.status_code == 200
     assert 'value="selected-model"' in response.text
+    assert '<option selected>medium</option>' in response.text and 'value="20"' in response.text
+    saved = env.client.get('/?resume=' + ident).text
+    assert '<option selected>high</option>' in saved and 'value="1"' in saved
     assert 'value="queue" selected' in response.text
     assert 'Inspect this checkout' not in response.text
     assert 'Inspect this checkout' not in env.client.get('/?resume=' + ident).text

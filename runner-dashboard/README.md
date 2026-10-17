@@ -49,13 +49,13 @@ prints the allowed login so you can verify it.
 
 ## Everyday use
 
-1. Start with **one task**. Leave Assignment blank to follow the current queue,
-   or choose a task in **Task queue → Configure this task**.
+1. New runs default to **medium reasoning** and **20 tasks**. Leave Assignment
+   blank to follow the current queue, or choose a task in **Task queue → Configure this task**.
 2. Choose the model, reasoning and task limit. Permissions remain **Approve for
    me / workspace-write**. An exact assignment always runs one task.
 3. Optionally add **Your instructions**, then start. The live view shows the exact
    task when the agent announces it, messages, commands, output, outcome and checks.
-4. After a successful first run, increase the limit for sequential tasks. The agent
+4. Adjust the limit for sequential tasks when needed. The agent
    diagnoses and fixes routine failures within its invocation. An unresolved blocker,
    unpassed required check or invalid publication stops automatic advancement.
 
@@ -72,9 +72,11 @@ a time. Use **Start a run** to choose the next action:
 | Run my instructions | Starts one directed conversation independently of task eligibility. Requires a prompt. |
 
 The form defaults to **Next task**, a new conversation and a blank prompt, even
-when the previous run used a different mode. Model, reasoning and limit can carry
-forward. Configuring an explicit task selects Resume work so that assignment is
-used. Rejected submissions retain the operator’s explicit choices and prompt.
+when the previous run used a different mode. Reasoning starts at **medium** and
+the task limit at **20**, regardless of previous run settings; the model can carry
+forward. Explicitly reopening a saved run’s settings retains its selected values,
+and Continue preserves that run’s settings. Configuring an explicit task selects
+Resume work so that assignment is used. Rejected submissions retain the operator’s explicit choices and prompt.
 The session selector stays available in every mode. Choosing a saved session switches
 to **Resume work** and resumes that conversation before returning to queued tasks.
 The task limit stays editable; selecting a session does not force it to one. Explicitly choosing **Next
