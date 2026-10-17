@@ -41,7 +41,7 @@
           <span class="sr-only" data-composer-label>{{ 'Message to the active agent' if run.live else 'Instructions to continue' }}</span>
           <textarea name="{{ 'message' if run.live else 'notes' }}" rows="4" required placeholder="{{ 'Add context or change direction…' if run.live else 'Tell the agent what to fix or continue…' }}">{{ message or notes or '' }}</textarea>
         </label>
-        <button class="button primary full" type="submit" data-steer {{ 'disabled' if (run.live and not live_attempt) or (not run.live and (checkout_busy or not can_continue)) }}>{{ 'Send to active agent' if run.live else 'Continue with instructions' }}</button>
+        <button class="button primary full" type="submit" data-steer {{ 'disabled' if (run.live and not live_attempt) or (not run.live and (checkout_busy or not can_continue)) }}>{{ ('Send to active agent' if live_attempt.turn_id else 'Queue for next turn') if run.live else 'Continue with instructions' }}</button>
         <p class="hint" data-steer-hint>{{ 'Messages target this active turn only.' if run.live else 'Reuses this conversation and preserves existing files.' if resume_attempt else 'No saved conversation is available; continues with your files in a new conversation.' }}</p>
       </form>
     </section>

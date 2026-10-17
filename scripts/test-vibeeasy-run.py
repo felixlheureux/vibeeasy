@@ -14,11 +14,15 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("runner", Path(__file__).with_name("vibeeasy-run.py"))
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
+from runner_journal import Journal
+import runner_validation
+import runner_queue
 
 
 class RunnerTests(unittest.TestCase):
@@ -82,6 +86,265 @@ class RunnerTests(unittest.TestCase):
         result["commit_sha"] = "a" * 40
         with self.assertRaisesRegex(RuntimeError, "HEAD"):
             runner.verify_delivery(self.repo, result, "main", "origin/main")
+
+    def validation_fixture(self):
+        (self.repo / 'tasks').mkdir()
+        task = 'tasks/9-fixture.md'
+        (self.repo / task).write_text('# Task 9 — Fixture\n\n**Kind:** implementation\n**Status:** planned\n**Depends on:** none\n\n```runner-validation\n{"checks":["complete"]}\n```\n\n## Completion record\nPending\n')
+        manifest = dict(version=1, context='', history='', held=[], sections=[dict(title='Fixtures', context='',
+            tasks=[dict(file=task, summary='Fixture', hold=None)])])
+        (self.repo / 'tasks/queue.json').write_text(json.dumps(manifest))
+        (self.repo / 'tasks/README.md').write_text(runner_queue.render(self.repo))
+        script = self.repo / 'fixture.py'
+        script.write_text('''import json
+from pathlib import Path
+print("1 successful")
+failed = Path("source").read_text() == "fail\\n"
+if not failed:
+    folder = Path(".turbo/runs")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "fixture.json").write_text(json.dumps({"execution":{"command":"turbo run check:repo","exitCode":0,"failed":0,"attempted":1},"tasks":[{"taskId":"//#check:repo","execution":{"exitCode":0}}]}))
+raise SystemExit(int(failed))
+''')
+        (self.repo / '.gitignore').write_text('.turbo/\n')
+        self.git('add', 'tasks/9-fixture.md', 'tasks/queue.json', 'tasks/README.md', 'fixture.py', '.gitignore')
+        state = self.root / 'state'
+        journal = Journal(state)
+        run = journal.create_run('fixture', 'high', 1, task, '')
+        aid = 'batches~' + run['id'] + '~task-001-fixture'
+        folder = state / 'batches' / run['id'] / 'task-001-fixture'
+        folder.mkdir(parents=True)
+        journal.begin_attempt(run['id'], aid, 1, task)
+        return task, journal, aid, folder
+
+    def test_validation_uses_real_exit_and_rejects_fabricated_success(self):
+        task, journal, aid, folder = self.validation_fixture()
+        with patch.dict(runner_validation.CHECKS, complete=['python3', '-B', 'fixture.py']):
+            (self.repo / 'source').write_text('fail\n')
+            passed, detail = runner_validation.run_checks(self.repo, folder, journal, aid, task)
+            self.assertFalse(passed)
+            self.assertIn('command failed', detail)
+            self.assertEqual(journal.validation(aid)[0]['exit_code'], 1)
+            self.assertEqual(journal.validation(aid)[0]['cases'], 1)
+            with self.assertRaisesRegex(ValueError, 'Previously failed required|cannot be removed'):
+                journal.bind_validation(aid, [{'id': 'queue', 'argv': ['python3', '-B', 'scripts/test-runner-queue.py']}], 'other')
+            (self.repo / 'source').write_text('pass\n')
+            passed, digest = runner_validation.run_checks(self.repo, folder, journal, aid, task)
+            self.assertTrue(passed)
+            self.assertEqual(len(journal.validation(aid)), 2)
+            self.assertEqual([row['status'] for row in journal.validation(aid)], ['failed', 'passed'])
+            # Completion metadata is permitted, while source drift is rejected.
+            (self.repo / task).write_text((self.repo / task).read_text().replace('Pending', 'Complete'))
+            self.assertEqual(runner_validation.candidate_digest(self.repo, task, runner_validation.plan_for(self.repo, task)), digest)
+            (self.repo / 'fixture.py').write_text((self.repo / 'fixture.py').read_text())
+            self.assertEqual(runner_validation.candidate_digest(self.repo, task, runner_validation.plan_for(self.repo, task)), digest)
+            (self.repo / 'source').write_text('different\n')
+            self.assertNotEqual(runner_validation.candidate_digest(self.repo, task, runner_validation.plan_for(self.repo, task)), digest)
+
+    def test_duplicate_validation_attaches_and_stale_pid_is_not_success(self):
+        task, journal, aid, folder = self.validation_fixture()
+        with patch.dict(runner_validation.CHECKS, complete=['python3', '-B', 'fixture.py']):
+            plan = runner_validation.plan_for(self.repo, task)
+            digest = runner_validation.candidate_digest(self.repo, task, plan)
+            first = journal.bind_validation(aid, plan, digest)
+            again = journal.bind_validation(aid, plan, digest)
+            self.assertEqual(first, again)
+            journal.update_check(aid, 'complete', status='running', pid=os.getpid(), process_identity='stale')
+            passed, detail = runner_validation.run_checks(self.repo, folder, journal, aid, task)
+            self.assertFalse(passed)
+            self.assertIn('lost its terminal receipt', detail)
+            self.assertEqual(journal.validation(aid)[0]['status'], 'interrupted')
+
+    def test_unknown_required_check_remains_pending(self):
+        task, journal, aid, folder = self.validation_fixture()
+        path = self.repo / task
+        path.write_text(path.read_text().replace('"complete"', '"native-fixture","complete"'))
+        passed, detail = runner_validation.run_checks(self.repo, folder, journal, aid, task)
+        self.assertFalse(passed)
+        self.assertIn('without runner command support', detail)
+        self.assertEqual([(row['check_id'], row['status']) for row in journal.validation(aid)],
+                         [('native-fixture', 'pending'), ('complete', 'pending')])
+
+    def test_fabricated_model_complete_cannot_deliver_managed_task(self):
+        task, journal, aid, folder = self.validation_fixture()
+        value = dict(status='complete', task_file=task, summary='fabricated', commit_sha=self.git('rev-parse', 'HEAD'),
+                     local_checks_passed=True, checks=['claimed'], next_action='')
+        with patch.object(runner, 'execute', return_value=value), patch.object(runner, 'verify_delivery') as delivery:
+            with self.assertRaisesRegex(RuntimeError, 'no runner-owned validation'):
+                runner.managed_execute(self.repo, folder, 'Fixture', 'fixture', None, 'high', journal, aid, task, 'main', 'origin/main')
+        delivery.assert_not_called()
+
+    def test_existing_valid_completion_commit_publishes_without_new_turn_or_check(self):
+        task, journal, aid, folder = self.validation_fixture()
+        with patch.dict(runner_validation.CHECKS, complete=['python3', '-B', 'fixture.py']):
+            plan = runner_validation.plan_for(self.repo, task)
+            digest = runner_validation.candidate_digest(self.repo, task, plan)
+            journal.bind_validation(aid, plan, digest)
+            journal.update_check(aid, 'complete', status='passed', started_at=time.time(), finished_at=time.time(), exit_code=0, cases=1)
+            journal.set_phase(aid, 'delivery')
+            path = self.repo / task
+            path.write_text(path.read_text().replace('**Status:** planned', '**Status:** complete').replace('Pending', 'Passed'))
+            manifest = json.loads((self.repo / 'tasks/queue.json').read_text())
+            manifest['sections'][0]['tasks'] = []
+            (self.repo / 'tasks/queue.json').write_text(json.dumps(manifest))
+            (self.repo / 'tasks/README.md').write_text(runner_queue.render(self.repo))
+            self.assertEqual(runner_validation.candidate_digest(self.repo, task, plan), digest)
+            self.git('add', '.')
+            self.git('commit', '-m', '9-fixture')
+            self.assertNotEqual(self.git('rev-parse', 'HEAD'), self.call('git', '--git-dir', str(self.remote), 'rev-parse', 'refs/heads/main'))
+            sha = runner.recover_publication(self.repo, journal, task, 'main', 'origin/main')
+            self.assertEqual(sha, self.git('rev-parse', 'HEAD'))
+            self.assertEqual(sha, self.call('git', '--git-dir', str(self.remote), 'rev-parse', 'refs/heads/main'))
+
+    def test_interrupted_closeout_reuses_exact_passed_code_receipt(self):
+        task, journal, aid, folder = self.validation_fixture()
+        with patch.dict(runner_validation.CHECKS, complete=['python3', '-B', 'fixture.py']):
+            plan = runner_validation.plan_for(self.repo, task)
+            digest = runner_validation.candidate_digest(self.repo, task, plan)
+            journal.bind_validation(aid, plan, digest)
+            journal.update_check(aid, 'complete', status='passed', started_at=time.time(), finished_at=time.time(), exit_code=0, cases=1)
+            journal.set_phase(aid, 'closing')
+            journal.finish_attempt(aid, 'interrupted')
+            next_folder = folder.parent / 'task-002-fixture'
+            next_folder.mkdir()
+            next_aid = '~'.join(next_folder.relative_to(journal.state).parts)
+            run_id = journal.attempt(aid)['run_id']
+            journal.begin_attempt(run_id, next_aid, 2, task)
+            turns = []
+            def fake_turn(repo, location, prompt, *unused):
+                turns.append(prompt)
+                if len(turns) == 1:
+                    self.assertIn('prior runner-owned receipt passed', prompt)
+                    path = self.repo / task
+                    path.write_text(path.read_text().replace('**Status:** planned', '**Status:** complete'))
+                    manifest = json.loads((self.repo / 'tasks/queue.json').read_text())
+                    manifest['sections'][0]['tasks'] = []
+                    (self.repo / 'tasks/queue.json').write_text(json.dumps(manifest))
+                    (self.repo / 'tasks/README.md').write_text(runner_queue.render(self.repo))
+                return dict(status='ready_for_delivery' if len(turns) == 1 else 'complete', task_file=task,
+                            summary='fixture', commit_sha=self.git('rev-parse', 'HEAD'), local_checks_passed=False,
+                            checks=[], next_action='')
+            with patch.object(runner, 'execute', side_effect=fake_turn), patch.object(runner, 'run_checks') as checks, \
+                 patch.object(runner, 'metadata_closeout', return_value=(True, 'passed')), \
+                 patch.object(runner, 'verify_delivery') as delivery:
+                result = runner.managed_execute(self.repo, next_folder, 'Continue', 'fixture', None, 'high', journal,
+                                                next_aid, task, 'main', 'origin/main')
+            self.assertEqual(result['status'], 'complete')
+            checks.assert_not_called()
+            delivery.assert_called_once()
+            self.assertEqual(journal.validation(next_aid)[0]['status'], 'reused')
+
+    def test_supervisor_death_retains_child_and_reconciles_terminal_receipt(self):
+        task, journal, aid, folder = self.validation_fixture()
+        script = self.repo / 'fixture.py'
+        script.write_text('''import json, os, time
+from pathlib import Path
+root = Path(os.environ["RUNNER_TEST_DIR"])
+(root / "validation-ready").touch()
+while not (root / "validation-release").exists():
+    time.sleep(0.02)
+folder = Path(".turbo/runs")
+folder.mkdir(parents=True, exist_ok=True)
+(folder / "fixture.json").write_text(json.dumps({"execution":{"command":"turbo run check:repo","exitCode":0,"failed":0,"attempted":1},"tasks":[{"taskId":"//#check:repo","execution":{"exitCode":0}}]}))
+print("1 successful")
+''')
+        journal.set_phase(aid, 'validating')
+        driver = self.root / 'validation-driver.py'
+        driver.write_text('''import fcntl, pathlib, sys
+sys.path.insert(0, sys.argv[1])
+from runner_journal import Journal
+import runner_validation
+repo, state, folder, task, aid, lock_path = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]), pathlib.Path(sys.argv[4]), sys.argv[5], sys.argv[6], pathlib.Path(sys.argv[7])
+runner_validation.CHECKS['complete'] = ['python3', '-B', 'fixture.py']
+with lock_path.open('a') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    runner_validation.run_checks(repo, folder, Journal(state), aid, task, lock.fileno())
+''')
+        lock_path = self.root / 'validation.lock'
+        env = dict(os.environ, RUNNER_TEST_DIR=str(self.root))
+        driver_process = subprocess.Popen([sys.executable, '-B', str(driver), str(Path(runner_validation.__file__).parent),
+                                           str(self.repo), str(journal.state), str(folder), task, aid, str(lock_path)],
+                                          env=env, stderr=subprocess.PIPE)
+        try:
+            deadline = time.monotonic() + 8
+            while not (self.root / 'validation-ready').exists() or not journal.validation(aid) or journal.validation(aid)[0]['status'] != 'running':
+                if driver_process.poll() is not None or time.monotonic() > deadline:
+                    self.fail('Validation child did not start: ' + driver_process.stderr.read().decode())
+                time.sleep(0.02)
+            driver_process.kill()
+            driver_process.wait(timeout=3)
+            with lock_path.open('a') as lock:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                (self.root / 'validation-release').touch()
+                deadline = time.monotonic() + 8
+                while True:
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() > deadline:
+                            self.fail('Validation child did not settle its inherited lock.')
+                        time.sleep(0.02)
+            runner_validation.reconcile_previous(journal, task)
+            row = journal.validation(aid)[0]
+            self.assertEqual(row['status'], 'passed')
+            self.assertEqual(row['cases'], 1)
+            self.assertEqual(journal.accepted_attempt(task, row['input_digest'], ['complete']), aid)
+        finally:
+            (self.root / 'validation-release').touch()
+            rows = journal.validation(aid)
+            if rows and rows[0]['pid'] and runner_validation.process_identity(rows[0]['pid']) == rows[0]['process_identity']:
+                try:
+                    os.killpg(rows[0]['pid'], signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+            if driver_process.poll() is None:
+                driver_process.kill()
+                driver_process.wait()
+            driver_process.stderr.close()
+
+    def test_failed_local_check_repairs_then_closes_and_delivers_same_attempt(self):
+        task, journal, aid, folder = self.validation_fixture()
+        (self.repo / 'source').write_text('fail\n')
+        turns = []
+        def fake_turn(repo, location, prompt, *unused):
+            self.assertEqual(location, folder)
+            turns.append(prompt)
+            if len(turns) == 1:
+                status = 'ready_for_validation'
+            elif len(turns) == 2:
+                self.assertIn('command failed', prompt)
+                (repo / 'source').write_text('pass\n')
+                status = 'ready_for_validation'
+            elif len(turns) == 3:
+                self.assertIn('validation passed', prompt)
+                path = repo / task
+                path.write_text(path.read_text().replace('**Status:** planned', '**Status:** complete').replace('Pending', 'Passed'))
+                manifest = json.loads((repo / 'tasks/queue.json').read_text())
+                manifest['sections'][0]['tasks'] = []
+                (repo / 'tasks/queue.json').write_text(json.dumps(manifest))
+                (repo / 'tasks/README.md').write_text(runner_queue.render(repo))
+                status = 'ready_for_delivery'
+            else:
+                self.assertIn('Commit only this task-owned candidate', prompt)
+                self.git('add', '.')
+                self.git('commit', '-m', '9-fixture')
+                self.git('push')
+                status = 'complete'
+            return dict(status=status, task_file=task, summary='fixture', commit_sha=self.git('rev-parse', 'HEAD'),
+                        local_checks_passed=False, checks=[], next_action='')
+        with patch.dict(runner_validation.CHECKS, complete=['python3', '-B', 'fixture.py']), \
+             patch.object(runner, 'execute', side_effect=fake_turn), \
+             patch.object(runner, 'metadata_closeout', return_value=(True, 'passed')):
+            result = runner.managed_execute(self.repo, folder, 'Implement', 'fixture', None, 'high', journal,
+                                            aid, task, 'main', 'origin/main')
+        self.assertEqual(result['status'], 'complete')
+        self.assertEqual(len(turns), 4)
+        self.assertEqual([row['status'] for row in journal.validation(aid)], ['failed', 'passed'])
+        self.assertEqual(journal.attempt(aid)['coding_turns'], 2)
+        self.assertEqual(journal.attempt(aid)['repair_cycles'], 1)
+        self.assertEqual(self.git('rev-parse', 'HEAD'), self.call('git', '--git-dir', str(self.remote), 'rev-parse', 'refs/heads/main'))
 
     def test_watcher_displays_recorded_settings_and_keeps_legacy_unknown(self):
         try:

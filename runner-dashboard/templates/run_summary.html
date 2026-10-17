@@ -14,6 +14,7 @@
       {% if run.live and run.stop_requested %}
         <span class="hint">{{ 'Stopping now…' if run.interrupting else 'Will stop after this task.' }}</span>
       {% endif %}
+      {% if run.validation_child %}<span class="hint">Validation child {{ run.validation_child.check_id }} is still running after supervisor interruption.</span>{% endif %}
       <span class="hint">{{ run.completed or 0 }} / {{ run.limit }} verified {{ 'instruction runs' if run.kind == 'instruction' else 'tasks' }}</span>
     </div>
     <div class="inline-actions">
@@ -28,6 +29,11 @@
               data-confirm="Interrupt this run now? Changes and logs will be preserved.">
           <input name="csrf" type="hidden" value="{{ csrf }}">
           <button class="button danger" {{ 'disabled' if run.interrupting }}>{{ icon("square") }} Stop now</button>
+        </form>
+      {% elif run.validation_child and current.id == ident %}
+        <form action="/runs/{{ ident }}/interrupt" method="post" data-confirm="Stop the exact owned validation child? Its unverified result will remain interrupted.">
+          <input name="csrf" type="hidden" value="{{ csrf }}">
+          <button class="button danger">{{ icon("square") }} Stop owned validation</button>
         </form>
       {% endif %}
     </div>

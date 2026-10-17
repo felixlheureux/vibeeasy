@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import shutil
+import signal
 import sys
 from types import SimpleNamespace
 
@@ -323,20 +324,34 @@ def test_runner_reads_notes_fresh_and_advances_only_after_verification(environme
     monkeypatch.setattr(runner, 'preflight', lambda *a, **kw: ('main', 'origin/main'))
     monkeypatch.setattr(runner, 'git', lambda *a: '')
     verified = []
-    monkeypatch.setattr(runner, 'verify_delivery', lambda *a: verified.append(a[1]['task_file']))
+    monkeypatch.setattr(runner, 'verify_delivery', lambda *a, **kw: verified.append(a[1]['task_file']))
+    monkeypatch.setattr(runner, 'run_checks', lambda *a: (True, 'fixture-digest'))
+    monkeypatch.setattr(runner, 'candidate_digest', lambda *a: 'fixture-digest')
+    monkeypatch.setattr(runner, 'plan_for', lambda *a: [])
+    monkeypatch.setattr(runner, 'metadata_closeout', lambda *a: (True, 'passed'))
     prompts = []
     def execute(repo, folder, prompt, *unused):
-        assert env.controller.journal.run(ident)['completed'] == len(prompts)
         row = env.controller.journal.attempt('~'.join(folder.relative_to(env.config.state).parts))
-        prompts.append(prompt)
-        env.controller.journal.update_run(ident, notes='Second note')
-        path = env.config.repo / row['task']
-        path.write_text(path.read_text().replace('**Status:** planned', '**Status:** complete'))
-        (repo / 'tasks/README.md').write_text(runner_queue.render(repo))
-        return dict(status='complete', task_file=row['task'], summary='fixture', commit_sha='a'*40, checks=['fixture'], local_checks_passed=True, next_action='')
+        if 'This is a fresh execution run' in prompt:
+            assert env.controller.journal.run(ident)['completed'] == len(prompts)
+            prompts.append(prompt)
+            env.controller.journal.update_run(ident, notes='Second note')
+            status = 'ready_for_validation'
+        elif 'Update the exact task completion evidence' in prompt:
+            path = env.config.repo / row['task']
+            path.write_text(path.read_text().replace('**Status:** planned', '**Status:** complete'))
+            manifest = json.loads((repo / 'tasks/queue.json').read_text())
+            for section in manifest['sections']:
+                section['tasks'] = [item for item in section['tasks'] if item['file'] != row['task']]
+            write(repo / 'tasks/queue.json', manifest)
+            (repo / 'tasks/README.md').write_text(runner_queue.render(repo))
+            status = 'ready_for_delivery'
+        else:
+            status = 'complete'
+        return dict(status=status, task_file=row['task'], summary='fixture', commit_sha='a'*40, checks=['fixture'], local_checks_passed=False, next_action='')
     monkeypatch.setattr(runner, 'execute', execute)
     assert runner.run_queue(args, env.config.repo, env.config.state) == 0
-    assert prompts[0].endswith('First note\n') and prompts[1].endswith('Second note\n')
+    assert 'First note\n' in prompts[0] and 'Second note\n' in prompts[1]
     assert verified == ['tasks/9-first.md', 'tasks/2-second.md']
     assert env.controller.journal.run(ident)['completed'] == 2
     assert all(row['status'] == 'complete' for row in env.controller.journal.attempts())
@@ -652,6 +667,21 @@ def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environm
         env.config.origin = f'http://127.0.0.1:{listener.getsockname()[1]}'
 
         log_serial = 0
+        @env.app.post('/fixture/validation-phase')
+        def validation_phase(request: Request):
+            phase = request.query_params.get('phase')
+            if phase not in {'validating', 'repairing', 'closing', 'implementing'}:
+                raise ValueError('Invalid fixture phase')
+            journal = env.controller.journal
+            if phase == 'validating':
+                journal.bind_validation(active_aid, [{'id': 'complete', 'argv': ['corepack', 'pnpm', 'check']}], 'fixture')
+                (active_folder / 'validation-complete.log').write_text('Fixture validation log')
+                journal.update_check(active_aid, 'complete', status='running', started_at=1.0, log_path='validation-complete.log')
+            elif phase == 'repairing':
+                journal.update_check(active_aid, 'complete', status='failed', exit_code=1, finished_at=2.0)
+            journal.set_phase(active_aid, phase)
+            return {'phase': phase}
+
         @env.app.post('/fixture/events')
         def log_events(request: Request):
             nonlocal log_serial
@@ -1085,6 +1115,22 @@ def session_peer(tmp_path, monkeypatch, **settings):
     return root
 
 
+def test_managed_turn_reuses_same_attempt_thread_and_retains_events(environment, tmp_path, monkeypatch):
+    env = environment
+    ident, aid, folder = active_session(env)
+    peer = session_peer(tmp_path, monkeypatch, finish_immediately=True)
+    assert runner.execute(env.config.repo, folder, 'Implement', 'fixture-model')['status'] == 'blocked'
+    first_events = (folder / 'events.jsonl').read_text()
+    assert runner.execute(env.config.repo, folder, 'Repair', 'fixture-model', resume_current=True)['status'] == 'blocked'
+    requests = [json.loads(line) for line in (peer / 'requests.jsonl').read_text().splitlines()]
+    methods = [entry['method'] for entry in requests]
+    assert methods.count('thread/start') == 1
+    assert methods.count('thread/resume') == 1
+    assert methods.count('turn/start') == 2
+    assert (folder / 'events.jsonl').read_text().startswith(first_events)
+    assert env.controller.journal.attempt(aid)['thread_id'] == 'recorded-thread'
+
+
 def test_live_message_http_guards_deduplication_and_bounds(environment):
     env = environment
     ident, aid, folder = active_session(env)
@@ -1148,6 +1194,62 @@ def test_turn_completion_closes_queued_and_unacknowledged_messages(environment):
     env.controller.current()  # Reconcile a killed worker after inspecting its OS owner.
     assert {m['status'] for m in env.controller.journal.messages(ident)} == {'unknown', 'rejected'}
     assert not env.controller.live_attempt(ident)
+
+
+def test_message_between_managed_turns_is_queued_for_next_turn(environment):
+    import uuid
+    env = environment
+    ident, aid, folder = active_session(env)
+    journal = env.controller.journal
+    journal.set_phase(aid, 'validating')
+    journal.end_turn(aid)
+    message_id = uuid.uuid4().hex
+    assert post(env, f'/runs/{ident}/message', attempt_id=aid, turn_id='', message_id=message_id,
+                message='Keep this direction').status_code == 303
+    queued = journal.messages(ident)[0]
+    assert queued['status'] == 'queued' and queued['turn_id'] == ''
+    journal.bind_session(aid, 'recorded-thread', 'next-turn')
+    claimed = journal.claim_message(aid)
+    assert claimed['id'] == message_id and journal.messages(ident)[0]['turn_id'] == 'next-turn'
+
+
+def test_dashboard_projects_runner_check_phase_and_private_receipts(environment):
+    env = environment
+    ident, aid, folder = active_session(env)
+    journal = env.controller.journal
+    journal.set_phase(aid, 'validating')
+    journal.bind_validation(aid, [{'id': 'complete', 'argv': ['corepack', 'pnpm', 'check']}], 'fixture-digest')
+    (folder / 'validation-complete.log').write_text('Private validation output')
+    journal.update_check(aid, 'complete', status='running', started_at=1.0, log_path='validation-complete.log')
+    page = env.client.get('/runs/' + ident).text
+    assert 'validating' in page and 'complete · running' in page
+    assert '/attempts/' + aid + '/files/validation-complete.log' in page
+    assert env.client.get('/attempts/' + aid + '/files/validation-complete.log').text == 'Private validation output'
+    assert env.client.get('/attempts/' + aid + '/files/validation-other.log').status_code == 400
+
+
+def test_dashboard_stops_exact_orphan_validation_child_without_ssh(environment):
+    env = environment
+    ident, aid, folder = active_session(env)
+    journal = env.controller.journal
+    child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'], start_new_session=True)
+    try:
+        journal.bind_validation(aid, [{'id': 'complete', 'argv': ['corepack', 'pnpm', 'check']}], 'fixture')
+        journal.update_check(aid, 'complete', status='running', pid=child.pid, process_identity=process_identity(child.pid))
+        journal.set_phase(aid, 'validating')
+        env.systemd.units[journal.run(ident)['unit']] = 'inactive'
+        current = env.controller.current()
+        assert current['validation_child']['pid'] == child.pid
+        assert 'Stop owned validation' in env.client.get('/runs/' + ident).text
+        with pytest.raises(ValueError, match='owned validation child'):
+            env.controller.start('fixture', 'high', 1, '', 'Continue')
+        assert post(env, f'/runs/{ident}/interrupt').status_code == 303
+        child.wait(timeout=3)
+        assert not env.controller.current()['validation_child']
+    finally:
+        if child.poll() is None:
+            os.killpg(child.pid, signal.SIGTERM)
+            child.wait(timeout=3)
 
 
 @pytest.mark.parametrize('mode', ['continue', 'queue', 'instruction'])
@@ -1779,23 +1881,39 @@ def test_continuation_recovery_then_remaining_task_budget_uses_real_delivery(env
     ident = response.headers['location'].split('/')[-1]
     assert journal.run(ident)['limit'] == 20 and journal.run(ident)['completed'] == 18
     calls = []
+    monkeypatch.setattr(runner, 'run_checks', lambda *a: (True, 'fixture-digest'))
+    monkeypatch.setattr(runner, 'candidate_digest', lambda *a: 'fixture-digest')
+    monkeypatch.setattr(runner, 'plan_for', lambda *a: [])
+    monkeypatch.setattr(runner, 'metadata_closeout', lambda *a: (True, 'passed'))
     def execute(repo, folder, prompt, *unused):
         record = journal.attempt('~'.join(folder.relative_to(env.config.state).parts))
-        calls.append(record['task'])
-        if len(calls) == 1:
+        if not record['task']:
+            calls.append('')
             assert record['task'] == '' and 'This resumes a previous conversation' in prompt
             assert journal.pending()['task'] == 'tasks/9-first.md'
             (repo / 'reconciliation.txt').write_text('Reconciled retained work.')
-        else:
+            status = 'complete'
+        elif 'This is a fresh execution run' in prompt:
+            calls.append(record['task'])
             assert 'This is a fresh execution run' in prompt
+            status = 'ready_for_validation'
+        elif 'Update the exact task completion evidence' in prompt:
             path = repo / record['task']
             path.write_text(path.read_text().replace('**Status:** planned', '**Status:** complete'))
-        (repo / 'tasks/README.md').write_text(runner_queue.render(repo))
-        git('add', '.')
-        git('commit', '-m', f'Continuation delivery {len(calls)}')
-        git('push')
-        return dict(status='complete', task_file=record['task'], summary='Delivered', next_action='', checks=['Focused fixture'],
-                    local_checks_passed=True, commit_sha=git('rev-parse', 'HEAD'))
+            manifest = json.loads((repo / 'tasks/queue.json').read_text())
+            for section in manifest['sections']:
+                section['tasks'] = [item for item in section['tasks'] if item['file'] != record['task']]
+            write(repo / 'tasks/queue.json', manifest)
+            (repo / 'tasks/README.md').write_text(runner_queue.render(repo))
+            status = 'ready_for_delivery'
+        else:
+            status = 'complete'
+        if status == 'complete':
+            git('add', '.')
+            git('commit', '-m', f'Continuation delivery {len(calls)}')
+            git('push')
+        return dict(status=status, task_file=record['task'], summary='Delivered', next_action='', checks=['Focused fixture'],
+                    local_checks_passed=status == 'complete', commit_sha=git('rev-parse', 'HEAD'))
     monkeypatch.setattr(runner, 'execute', execute)
     assert runner.run_queue(SimpleNamespace(run_id=ident, task=None, instructions=None, instructions_file=None), repo, env.config.state) == 0
     assert calls == ['', 'tasks/8-prerequisite.md', 'tasks/9-first.md']

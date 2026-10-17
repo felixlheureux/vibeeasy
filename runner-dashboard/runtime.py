@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import stat
 import sqlite3
 import subprocess
@@ -192,6 +193,13 @@ class Controller:
             service = {}
             live = bool(record.get('pid') and record.get('process_identity') and
                         process_identity(record['pid']) == record['process_identity'] and self.runner_busy())
+        validation_child = {}
+        if not live:
+            recent = self.journal.attempts(1, record['id'])
+            for check in self.journal.validation(recent[0]['id']) if recent else []:
+                if check['status'] == 'running' and check['pid'] and check['process_identity'] and process_identity(check['pid']) == check['process_identity']:
+                    validation_child = {'pid': check['pid'], 'process_identity': check['process_identity'], 'check_id': check['check_id']}
+                    break
         outcome = record['status']
         if not live and outcome not in FINAL and outcome != 'unverified':
             outcome = 'failed' if service.get('Result') == 'exit-code' else 'interrupted'
@@ -199,7 +207,8 @@ class Controller:
             outcome = 'running'
         if not live and not self.runner_busy() and not self.control_busy() and record['status'] in {'starting', 'running'}:
             self.journal.settle_dead(record['id'], outcome)
-        return {**record, 'status': outcome, 'live': live, 'external': not live and self.runner_busy(),
+        return {**record, 'status': outcome, 'live': live, 'validation_child': validation_child,
+                'external': not live and not validation_child and self.runner_busy(),
                 'can_undo_stop': live and outcome in {'starting', 'running'} and record['stop_requested'] == STOP_AFTER_TASK,
                 'interrupting': record['stop_requested'] == STOP_NOW}
 
@@ -234,6 +243,8 @@ class Controller:
                 raise ValueError('A newer run exists. Open the latest run before continuing.')
             if current["live"]:
                 raise ValueError('A run is already active. Open it, or stop it before starting another run.')
+            if current.get('validation_child'):
+                raise ValueError('The owned validation child is still running. Open its run or stop it there before continuing.')
             if current["external"]:
                 raise ValueError("A CLI runner still owns this checkout. Watch it here or stop it in its terminal.")
             if resume_attempt_id:
@@ -316,6 +327,15 @@ class Controller:
                 self.validate_notes(notes)
                 self.journal.update_run(ident, notes=notes.strip())
             elif action in {"stop", "interrupt", "cancel-stop"}:
+                if action == 'interrupt' and not current['live'] and current.get('validation_child'):
+                    child = current['validation_child']
+                    if process_identity(child['pid']) != child['process_identity']:
+                        raise ValueError('The validation child already ended. Refresh before continuing.')
+                    try:
+                        os.killpg(child['pid'], signal.SIGTERM)
+                    except ProcessLookupError:
+                        raise ValueError('The validation child already ended. Refresh before continuing.') from None
+                    return
                 if not current['live']:
                     raise ValueError("This run has already stopped. Continue it with new instructions.")
                 if action == 'cancel-stop':
@@ -348,7 +368,7 @@ class Controller:
     def live_attempt(self, ident):
         rows = self.journal.attempts(1, ident)
         record = rows[0] if rows else {}
-        return record if record.get('status') == 'running' and record.get('turn_id') else {}
+        return record if record.get('status') == 'running' and (record.get('turn_id') or record.get('phase') in {'validating', 'repairing', 'closing', 'delivery'}) else {}
 
     def attempt_path(self, ident):
         parts = ident.split("~")
@@ -394,12 +414,21 @@ class Controller:
         if outcome == 'running' and not run['live']:
             outcome = 'interrupted'
         summary_message = (result.get('summary', '') + '\nNext: ' + result.get('next_action', '')).strip()[:2000]
+        validation = self.journal.validation(ident)
+        current_generation = max((row['generation'] for row in validation), default=0)
+        metadata_logs = [name for name in ('metadata-docs.log', 'metadata-queue.log', 'metadata-diff.log') if (folder / name).is_file()]
         return {'id': ident, 'folder': str(folder), 'task': record['task'] or 'Instruction run', 'kind': record['kind'],
                 'task_info': self.task_info(record, folder),
                 'message_in_result': bool(result and record['message'] in {result.get('summary', ''), summary_message}),
                 'model': record['model'], 'reasoning': record['reasoning'],
                 'permissions': 'not recorded' if record['legacy'] else 'Approve for me (workspace-write)',
                 'started_at': record['started_at'], 'result': result, 'status': outcome, 'live': run['live'],
+                'phase': record['phase'], 'validation': [row for row in validation if row['generation'] == current_generation],
+                'validation_history': [row for row in validation if row['generation'] < current_generation],
+                'validation_elapsed': sum((row['finished_at'] or time.time()) - row['started_at'] for row in validation if row['started_at']),
+                'coding_turns': record['coding_turns'], 'repair_cycles': record['repair_cycles'],
+                'full_gate_invocations': sum(row['check_id'] == 'complete' and row['started_at'] is not None for row in validation),
+                'metadata_logs': metadata_logs,
                 'message': record['message'] or result_error,
                 'instructions': record['instructions'], 'commit_sha': record['commit_sha'],
                 'batch': '' if record['legacy'] else record['run_id'],

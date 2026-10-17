@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [536](536-early-local-validation-and-closeout.md)
 **Open questions:** none
@@ -52,13 +52,13 @@ Keep Python runner code in Python; new maintained JS/TS code follows the checked
 
 ## Behavior and acceptance
 
-- [ ] AC1: A coding handoff starts one runner-owned local validation; actual commands/results determine acceptance, and fabricated model success cannot authorize completion.
-- [ ] AC2: Failure resumes the same assigned task with the relevant diagnostics and plan; successful repair advances automatically without an operator prompt or repeated log-polling model turns.
-- [ ] AC3: Metadata-only closeout and no-op formatting retain the successful code receipt; changed source/config/fixtures, missing required proof or edits during validation prevent stale acceptance.
-- [ ] AC4: Duplicate starts, runner interruption, stale PID, missing result and reconnect cannot duplicate live checks or invent success; existing dashboard controls can recover without SSH/manual lock deletion.
-- [ ] AC5: Dashboard shows actual phase, elapsed time, active check, passed/failed/reused or pending status and log/report access; test failure, interruption and operator hold are distinct.
-- [ ] AC6: Stop now/after task, instructions received between turns, task/session identity and Git publication retries preserve current behavior and owned cleanup.
-- [ ] AC7: Focused lifecycle, local dashboard interaction and one final complete gate pass; metrics distinguish coding turns, validation time, repair cycles and full-gate invocations without claiming model-time savings from fake fixtures.
+- [x] AC1: A coding handoff starts one runner-owned local validation; actual commands/results determine acceptance, and fabricated model success cannot authorize completion.
+- [x] AC2: Failure resumes the same assigned task with the relevant diagnostics and plan; successful repair advances automatically without an operator prompt or repeated log-polling model turns.
+- [x] AC3: Metadata-only closeout and no-op formatting retain the successful code receipt; changed source/config/fixtures, missing required proof or edits during validation prevent stale acceptance.
+- [x] AC4: Duplicate starts, runner interruption, stale PID, missing result and reconnect cannot duplicate live checks or invent success; existing dashboard controls can recover without SSH/manual lock deletion.
+- [x] AC5: Dashboard shows actual phase, elapsed time, active check, passed/failed/reused or pending status and log/report access; test failure, interruption and operator hold are distinct.
+- [x] AC6: Stop now/after task, instructions received between turns, task/session identity and Git publication retries preserve current behavior and owned cleanup.
+- [x] AC7: Focused lifecycle, local dashboard interaction and one final complete gate pass; metrics distinguish coding turns, validation time, repair cycles and full-gate invocations without claiming model-time savings from fake fixtures.
 
 | Scenario / criterion | Expected result | Proof owner |
 | --- | --- | --- |
@@ -104,15 +104,12 @@ Follow [completion and Git delivery](../docs/task-authoring.md#completion-and-gi
 
 ## Completion record
 
-Not started. Fill during execution with concise evidence:
+Starting state: `main` at `12b7dc7e`, tracking `origin/main`, clean index/worktree and no untracked files. 536 was complete at HEAD and 537 was the queue's first active entry. No unrelated Git changes were found.
 
-- Starting state: branch / base / target / predecessor / unrelated changes.
-- Implemented: AC → behavior, authoritative owner and retained assertion map.
-- Design/research: concrete owner/caller/checked-runtime review; installed pins / official mechanism / consequence; resolved choices and deviations.
-- Verification: exact commands/selectors / candidate identity / actual exit and case results / fresh versus reused proof.
-- Cost: time to first actionable failure, selected/full invocation counts, validation wall time and model turns waiting where measurable; no unsupported percentage.
-- Closeout: permitted metadata edits, unchanged validation inputs and exact metadata checks; reason for any additional full run.
-- Removal/docs: obsolete paths/rules removed, current owner docs reconciled.
-- Open questions: none at completion; otherwise exact blocker/owner/next action.
-- Cleanup/delivery: owned resources settled, debug residues accounted for, SHA/target/verified remote result in final report.
-- Follow-ups: independent optional improvements only; no required proof deferred.
+Implementation and design review: the existing runner remains the checkout/attempt owner. A task's bounded `runner-validation` declaration resolves only to fixed argv; the default forced complete gate cannot be omitted. `runner_validation.py` hashes tracked and untracked source, tests, fixtures, task requirements, toolchain versions, selected nonsecret environment and the exact plan. Only status/AC checkboxes, its completion record and queue files are closeout metadata. The SQLite journal records phase, check generation, exact child PID/start identity, actual exit/signal, discovered work and private log/report paths. The child writes an atomic terminal receipt, retains the runner lock after supervisor loss and is reconciled before continuation; a live child cannot be relaunched. Failed checks resume the same owned App Server thread with the command and private diagnostic path. Passed identical code receipts can resume closeout; an existing exact completion commit can finish an interrupted push. Stop now targets only the owned process group; the dashboard exposes orphan-child stop and subsequent Continue. Queued messages between managed turns bind to the next actual turn. Instruction runs retain their independent report path. The retired managed model-boolean acceptance and repeated final-gate polling instruction were replaced; Git remote containment, holds, task/session identity and current resource caps remain enforced. No new service, database, broker, provider effect or cloud proof was introduced. Python remains the independent runner language; the touched browser `.mjs` is its existing isolated dashboard test fixture.
+
+Research: installed Codex CLI `0.162.1` help and generated-protocol integration were inspected; no new App Server method or parameter was introduced. Installed Turbo `2.11.7` and Vitest `4.1.11` match the repository pins. [Turbo run/summaries](https://turborepo.dev/docs/reference/run) provide the task/exit report; [Vitest reporters](https://v4.vitest.dev/guide/reporters) informed nonempty discovery. No dependency upgrade. The next unassigned local task, 538, gained its exact supported plan; completed/in-flight/cloud task bodies were not normalized.
+
+Verification: `python3 -B scripts/test-vibeeasy-run.py` passed 14 cases, including actual failed child → same-attempt repair → pass → delivery, fabricated success denial, source drift, duplicate request, stale PID, supervisor death with live child/lock and terminal reconciliation, pending unknown gate, closeout reuse and push recovery. `python3 -B scripts/test-runner-queue.py` passed 17 cases. `runner-dashboard/.venv/bin/python -B -m pytest -q runner-dashboard/tests` passed 106 cases; the exact browser selector `-k 'browser_stopped_recovery or browser_session_choice'` passed 2 on desktop/mobile with validation phases, Stop/Continue and retained instructions. These use fake Codex/owned local children, not paid model or cloud access. `node --check runner-dashboard/tests/browser-check.mjs`, queue `--check`, `git diff --check` and `corepack pnpm docs:check` passed. One final `corepack pnpm check --force --summarize` passed 40/40 Turbo tasks, 0 cached, in 7m53.639s; root Vitest passed 36 files/387 cases and local D1 smoke passed. Summary: `.turbo/runs/3KpQoq9nF6mB5N3MxfSEMs2SUbt.json`. Stable pre-closeout input digest: `3ac3d493064d5bbb47fee06460559deb151663ee31e0fc247ec002653cb837a9`. Controlled fixture failure-to-repair latency and model waiting time were not benchmarked; no model-time saving is claimed.
+
+Closeout: after the forced gate, only this task's status/AC/evidence and queue manifest/generated view changed. The input digest remained unchanged; metadata checks passed and no second full gate was needed. Private terminal/check logs stay in disposable test state only; owned test children settled, no debug probe or background task remains. Existing shared Docker service was preserved. External/host/cloud acceptance was neither selected nor claimed. Open questions: none. Delivery SHA and verified remote target appear in the final result; no self-referential commit was made to record them.

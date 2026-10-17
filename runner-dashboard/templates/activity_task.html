@@ -5,8 +5,28 @@
     <h3>{% if attempt.task_info %}<a class="text-link" href="/tasks/{{ attempt.task_info.name }}">{{ attempt.task_info.title }}</a>{% else %}{{ attempt.task }}{% endif %}</h3>
     {% if attempt.task_info.reported %}<p class="hint">Task reported in agent progress.</p>{% endif %}
     <div class="inline-actions">
-      {{ badge(attempt.status) }}<span class="hint">{{ activity.phase }}</span>
+      {{ badge(attempt.status) }}<span class="hint">{{ attempt.phase }} · {{ activity.phase }}</span>
     </div>
+    {% if attempt.validation %}
+      <div class="validation-status">
+        <p class="hint">{{ attempt.coding_turns }} coding turns · {{ attempt.repair_cycles }} repair cycles · {{ attempt.full_gate_invocations }} full-gate invocations · {{ '%.1f'|format(attempt.validation_elapsed) }}s validation</p>
+        {% for check in attempt.validation %}
+          <p>{{ check.check_id }} · {{ check.status }}{% if check.cases is not none %} · {{ check.cases }} {{ 'tasks' if check.check_id == 'complete' else 'cases' }}{% endif %}
+            {% if check.log_path %}<a class="text-link" href="/attempts/{{ attempt.id }}/files/{{ check.log_path }}">Log</a>{% endif %}
+            {% if check.report_path %}<a class="text-link" href="/attempts/{{ attempt.id }}/files/{{ check.report_path }}">Report</a>{% endif %}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if attempt.validation_history %}
+      <details data-key="validation-history:{{ attempt.id }}">
+        <summary>Earlier validation results</summary>
+        {% for check in attempt.validation_history %}
+          <p>Cycle {{ check.generation }} · {{ check.check_id }} · {{ check.status }}
+            {% if check.log_path %}<a class="text-link" href="/attempts/{{ attempt.id }}/files/{{ check.log_path }}">Log</a>{% endif %}
+            {% if check.report_path %}<a class="text-link" href="/attempts/{{ attempt.id }}/files/{{ check.report_path }}">Report</a>{% endif %}</p>
+        {% endfor %}
+      </details>
+    {% endif %}
     {% if attempt.result %}
       <div class="result">
         <strong>{{ attempt.result.summary }}</strong>
@@ -34,6 +54,9 @@
       <summary>Files and diagnostics</summary>
       <div class="download-list">
         {% for filename in ['prompt.txt','operator-instructions.txt','events.jsonl','stderr.log','result.json'] %}
+          <a href="/attempts/{{ attempt.id }}/files/{{ filename }}">{{ icon("download") }} {{ filename }}</a>
+        {% endfor %}
+        {% for filename in attempt.metadata_logs %}
           <a href="/attempts/{{ attempt.id }}/files/{{ filename }}">{{ icon("download") }} {{ filename }}</a>
         {% endfor %}
       </div>

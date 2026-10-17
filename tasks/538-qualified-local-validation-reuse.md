@@ -84,6 +84,10 @@ Remove obsolete allowlist-only-one and unconditional-force default claims where 
 
 ## Verification
 
+```runner-validation
+{"checks":["lane-test","cohort-typecheck","cohort-typecheck-force","cohort-test","cohort-test-force","runner","complete"]}
+```
+
 | Gate | Exact command / prerequisites | Evidence |
 | --- | --- | --- |
 | Focused graph/cache | `corepack pnpm exec vitest run --config vitest.root.config.ts tests/test-lanes.test.ts`, plus its new retained focused cache fixture if split | Nonzero invalidation, output, remote-contact, force and graph cases |

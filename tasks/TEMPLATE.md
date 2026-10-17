@@ -92,6 +92,17 @@ For a clean replacement, disabled code, aliases/fallback readers or obsolete fea
 
 ## Verification
 
+For a runner-managed task, declare required local gates before implementation with
+the stable IDs documented in [the runner](../docs/vibeeasy-task-runner.md#runner-owned-local-validation).
+The declaration is part of the task's executable contract; include every additional
+local native/runner gate. Unsupported required checks remain pending until a runner
+owner is added and tested. Documentation-only tasks may use `docs-only` when their
+kind and actual changes are documentation only.
+
+```runner-validation
+{"checks":["complete"]}
+```
+
 | Gate | Exact command / target / prerequisites | Required evidence and timing |
 | --- | --- | --- |
 | Focused behavior | {{TASK_NONEMPTY_SELECTOR_AND_ASSERTIONS}} | During implementation; AC mapping |

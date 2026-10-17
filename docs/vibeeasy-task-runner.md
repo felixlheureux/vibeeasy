@@ -113,16 +113,17 @@ conversations; a failed recovery stops advancement. Explicit instruction runs
 remain single invocations. Unassigned changes/local commits require an
 explicit assignment after inspection; the runner never guesses their task.
 
-The agent implements the task, runs required checks, updates evidence, commits
-and pushes. The runner separately checks that the checkout is clean, the
-branch/upstream stayed unchanged and the remote contains the reported completion
-commit. Required-check results are reported by the agent.
+The agent implements the task and runs focused development checks. The runner
+executes the declared final local gates, resumes the same task for repair or
+completion evidence, checks metadata and then asks the agent to commit and push.
+It separately checks the clean checkout, unchanged branch/upstream and remote
+containment. Instruction runs retain their direct agent-check/report path.
 
-## Planned runner-owned validation
+## Runner-owned local validation
 
-[537](../tasks/537-runner-owned-validation-lifecycle.md) will make validation an internal phase of the existing task attempt: the coding turn yields, the runner executes the agreed local plan and records actual exits/reports, then the same task resumes for repair or metadata closeout. The dashboard will project that state and retain Stop/Continue/instructions across phase boundaries. This is planned; current required-check results are still agent reports.
+[537](../tasks/537-runner-owned-validation-lifecycle.md) makes validation an internal phase of the existing task attempt. The coding turn returns `ready_for_validation`; the runner resolves the task's `runner-validation` JSON declaration to fixed argv, executes each required local check once for a stable input digest, records actual exit and discovered work, and resumes the same Codex thread for repair or metadata closeout. The default `complete` ID runs `corepack pnpm check --force --summarize`. `runner` and `queue` run the two Python suites; `dashboard` and `dashboard-browser` run the pinned dashboard pytest suites. `lane-test`, `cohort-typecheck`, `cohort-typecheck-force`, `cohort-test` and `cohort-test-force` are the current narrow IDs for 538. A documentation task may use `docs-only` alone when it changes only Markdown or the queue manifest. Any missing/unknown required ID is incomplete until its command and assertion are added to the runner. The agent's check boolean cannot complete a managed task.
 
-Apply the [current cadence and closeout policy](testing.md#validation-cadence-and-closeout) now: complete formatting before the final gate, reuse the same live run, and do only applicable metadata checks after an unchanged-code pass. A failed test is routine repair work; interruption or failed validation must retain dashboard recovery rather than require SSH/manual lock deletion. Existing cloud restrictions and actual permission boundaries remain unchanged.
+The digest includes tracked/untracked inputs, task contract outside its completion record, toolchain versions, plan and selected nonsecret environment. Only status/checkboxes, the task completion record and queue files are closeout metadata. The runner rejects source/config/fixture drift or writes during validation. It records check identity, timings, PID/start identity, exit/signal, case or Turbo task count and private log/report paths in SQLite. Each owned validation child atomically writes a terminal receipt, so a new supervisor can inspect a settled result after a crash. A prior passed receipt for the identical candidate can resume closeout, and a delivery-phase receipt can finish interrupted publication without repeating checks or creating an empty commit. A stale or missing child result stays interrupted; the OS lock remains inherited by a live validation child. The dashboard can stop that exact orphaned child, then continue without SSH. It exposes phase, counts and private receipts while preserving Stop/Continue/Resume and instructions. Cloud restrictions and actual permission boundaries remain unchanged.
 
 ## Operator-directed recovery and new work
 
@@ -317,9 +318,10 @@ All new runs group task directories under `batches/<run-id>/` within the same
 checkout state; `--watch` also discovers those logs.
 
 `journal.sqlite3` in the checkout state owns runs, attempts, settings, assignments,
-notes, stop requests and verification outcomes. Schema v4 also records thread/turn
-IDs, explicit session lineage and message delivery receipts. Unsent messages are
-rejected when a turn ends; unacknowledged sends become unknown. SQLite uses short transactions;
+notes, stop requests and verification outcomes. The journal records thread/turn
+IDs, explicit session lineage, message delivery receipts, phase and validation
+checks. Queued messages between managed turns follow the next turn; unacknowledged
+sends become unknown. SQLite uses short transactions;
 no transaction spans Codex/systemd/Git work. The OS lock and systemd/process
 inspection remain the liveness authority. Older logs are imported as unverified
 history and cannot authorize continuation. No new status JSON files are written.

@@ -198,7 +198,7 @@ def create_app(config=None, systemd=None):
                 "resume_attempt": controller.resumable_attempt(ident),
                 "conversation_source": controller.journal.attempt(current['resume_attempt_id']) if current['resume_attempt_id'] else {},
                 "messages": controller.journal.messages(ident), "message_id": uuid.uuid4().hex,
-                "checkout_busy": latest['live'] or latest['external'],
+                "checkout_busy": latest['live'] or latest['external'] or bool(latest.get('validation_child')),
                 "runner_log": tail(folder / "runner.log", 16000)[0]}
 
     @app.get("/runs/{ident}", response_class=HTMLResponse)
@@ -261,7 +261,11 @@ def create_app(config=None, systemd=None):
         activity = controller.activity(folder, attempt['result'])
         revisions = [str(path.stat().st_mtime_ns) if path.exists() else "0"
                      for path in [folder / "result.json"]]
-        token = ":".join([attempt["id"], str(activity["cursor"]), attempt["status"], attempt['task_info'].get('name', ''), str(controller.journal.attempt(attempt["id"])["finished_at"]), *revisions])
+        checks = ','.join(f"{item['generation']}-{item['check_id']}-{item['status']}-{item['exit_code']}" for item in attempt['validation'])
+        token = ":".join([attempt["id"], str(activity["cursor"]), attempt["status"], attempt['phase'], checks,
+                          str(int(attempt['validation_elapsed'] // 5)), str(attempt['coding_turns']),
+                          str(attempt['repair_cycles']), attempt['task_info'].get('name', ''),
+                          str(controller.journal.attempt(attempt["id"])["finished_at"]), *revisions])
         if attempt["status"] in {"complete", "failed", "interrupted", "blocked", "needs_cloud", "no_work"}:
             activity["phase"] = "Attempt " + attempt["status"].replace("_", " ")
         return {"attempt": attempt, "activity": activity, "token": token, "stderr": tail(folder / "stderr.log", 16000)[0]}
@@ -302,9 +306,15 @@ def create_app(config=None, systemd=None):
 
     @app.get("/attempts/{ident}/files/{filename}")
     def download(ident: str, filename: str):
-        if filename not in {"prompt.txt", "operator-instructions.txt", "events.jsonl", "stderr.log", "result.json"}:
-            raise ValueError("Unknown log file.")
         folder = controller.attempt_path(ident)
+        fixed = {"prompt.txt", "operator-instructions.txt", "events.jsonl", "stderr.log", "result.json"}
+        validation_logs = {name for row in controller.journal.validation(ident)
+                           for name in (row['log_path'], row['report_path']) if name}
+        validation_logs |= {'validation-' + str(row['generation']) + '-' + row['check_id'] + '-child.log'
+                            for row in controller.journal.validation(ident)}
+        metadata_logs = {'metadata-docs.log', 'metadata-queue.log', 'metadata-diff.log'}
+        if filename not in fixed | validation_logs | metadata_logs:
+            raise ValueError("Unknown log file.")
         source = open_private(folder / filename)
 
         def chunks():

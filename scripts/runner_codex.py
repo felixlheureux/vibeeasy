@@ -140,8 +140,8 @@ class AppServer:
         self.process.stdout.close()
 
 
-def execute_turn(repo, folder, prompt, model, reasoning, schema, lock_fd=None, journal=None, attempt_id=''):
-    with (folder / 'events.jsonl').open('w') as events, (folder / 'stderr.log').open('w') as errors:
+def execute_turn(repo, folder, prompt, model, reasoning, schema, lock_fd=None, journal=None, attempt_id='', resume_current=False):
+    with (folder / 'events.jsonl').open('a') as events, (folder / 'stderr.log').open('a') as errors:
         server = None
         try:
             # Do not lose the child identity to SIGINT between spawn and cleanup registration.
@@ -157,9 +157,9 @@ def execute_turn(repo, folder, prompt, model, reasoning, schema, lock_fd=None, j
             source = ''
             if journal:
                 attempt = journal.attempt(attempt_id)
-                source = journal.run(attempt['run_id'])['resume_attempt_id'] if attempt['ordinal'] == 1 else ''
+                source = attempt_id if resume_current else (journal.run(attempt['run_id'])['resume_attempt_id'] if attempt['ordinal'] == 1 else '')
             if source:
-                thread_id = journal.session_thread(source)
+                thread_id = journal.attempt(source)['thread_id'] or journal.session_thread(source)
                 if not thread_id:
                     raise ValueError('The previous attempt has no recorded Codex session to resume.')
                 metadata = server.request('thread/read', {'threadId': thread_id, 'includeTurns': False})['thread']
@@ -208,6 +208,8 @@ def execute_turn(repo, folder, prompt, model, reasoning, schema, lock_fd=None, j
             if len(server.final.encode('utf-8')) > 65536:
                 raise RuntimeError('Structured result exceeds 64 KiB.')
             (folder / 'result.json').write_text(server.final)
+            if journal:
+                journal.end_turn(attempt_id)
             return json.loads(server.final)
         except KeyboardInterrupt:
             if server and server.thread and server.turn:

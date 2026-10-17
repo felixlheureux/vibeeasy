@@ -68,6 +68,19 @@ class Journal:
             for name in ('thread_id', 'turn_id'):
                 if name not in attempt_columns:
                     db.execute(f"ALTER TABLE attempts ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+            if 'phase' not in attempt_columns:
+                db.execute("ALTER TABLE attempts ADD COLUMN phase TEXT NOT NULL DEFAULT 'implementing'")
+            if 'coding_turns' not in attempt_columns:
+                db.execute("ALTER TABLE attempts ADD COLUMN coding_turns INTEGER NOT NULL DEFAULT 0")
+                db.execute("ALTER TABLE attempts ADD COLUMN repair_cycles INTEGER NOT NULL DEFAULT 0")
+            db.execute('''CREATE TABLE IF NOT EXISTS validation_checks (
+                attempt_id TEXT NOT NULL REFERENCES attempts(id), generation INTEGER NOT NULL, check_id TEXT NOT NULL,
+                ordinal INTEGER NOT NULL, argv TEXT NOT NULL, input_digest TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending', started_at REAL, finished_at REAL,
+                pid INTEGER, process_identity TEXT, exit_code INTEGER, signal INTEGER,
+                cases INTEGER, log_path TEXT NOT NULL DEFAULT '', report_path TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY(attempt_id, generation, check_id), UNIQUE(attempt_id, generation, ordinal)
+            )''')
             db.execute("""CREATE TABLE IF NOT EXISTS live_messages (
                 id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL REFERENCES attempts(id),
                 thread_id TEXT NOT NULL, turn_id TEXT NOT NULL,
@@ -251,9 +264,89 @@ class Journal:
 
     def bind_session(self, ident, thread_id, turn_id=''):
         with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
             changed = db.execute("UPDATE attempts SET thread_id=?,turn_id=? WHERE id=? AND status='running'", (thread_id, turn_id, ident))
             if changed.rowcount != 1:
                 raise ValueError('Attempt is no longer running.')
+            if turn_id:
+                db.execute("UPDATE live_messages SET thread_id=?,turn_id=?,detail='Queued for this turn',updated_at=? WHERE attempt_id=? AND status='queued' AND turn_id=''",
+                           (thread_id, turn_id, time.time(), ident))
+
+    def end_turn(self, ident):
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute("UPDATE attempts SET turn_id='' WHERE id=? AND status='running'", (ident,))
+            db.execute("UPDATE live_messages SET turn_id='',detail='Queued for next turn',updated_at=? WHERE attempt_id=? AND status='queued'",
+                       (time.time(), ident))
+
+    def set_phase(self, ident, phase):
+        if phase not in {'implementing', 'validating', 'repairing', 'closing', 'delivery'}:
+            raise ValueError('Invalid attempt phase.')
+        with self.connect() as db:
+            changed = db.execute("UPDATE attempts SET phase=? WHERE id=? AND status='running'", (phase, ident))
+            if changed.rowcount != 1:
+                raise ValueError('Attempt is no longer running.')
+
+    def count_turn(self, ident, repair=False):
+        with self.connect() as db:
+            changed = db.execute("UPDATE attempts SET coding_turns=coding_turns+1,repair_cycles=repair_cycles+? WHERE id=? AND status='running'",
+                                 (int(repair), ident))
+            if changed.rowcount != 1:
+                raise ValueError('Attempt is no longer running.')
+
+    def validation(self, ident):
+        with self.connect() as db:
+            return [dict(row) for row in db.execute('SELECT * FROM validation_checks WHERE attempt_id=? ORDER BY generation,ordinal', (ident,))]
+
+    def accepted_attempt(self, task, digest, required_ids, delivery_only=False):
+        """Find prior actual passes for an identical same-task candidate."""
+        with self.connect() as db:
+            phases = "phase='delivery'" if delivery_only else "phase IN ('validating','closing','delivery')"
+            attempts = db.execute(f'SELECT id FROM attempts WHERE task=? AND {phases} ORDER BY started_at DESC LIMIT 20', (task,)).fetchall()
+            for attempt in attempts:
+                rows = [dict(row) for row in db.execute('''SELECT * FROM validation_checks WHERE attempt_id=? AND
+                    generation=(SELECT max(generation) FROM validation_checks WHERE attempt_id=?) ORDER BY ordinal''',
+                    (attempt['id'], attempt['id']))]
+                if rows and [row['check_id'] for row in rows] == required_ids and all(row['status'] == 'passed' and row['input_digest'] == digest for row in rows):
+                    return attempt['id']
+        return ''
+
+    def bind_validation(self, ident, checks, digest):
+        """One plan per attempt; repeated requests attach to existing receipts."""
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            task_row = db.execute('SELECT task FROM attempts WHERE id=?', (ident,)).fetchone()
+            if not task_row:
+                raise ValueError('Unknown task attempt.')
+            failed_ids = {row['check_id'] for row in db.execute('''SELECT DISTINCT v.check_id FROM validation_checks v
+                JOIN attempts a ON a.id=v.attempt_id WHERE a.task=? AND v.status='failed' ''', (task_row['task'],))}
+            if not failed_ids <= {item['id'] for item in checks}:
+                raise ValueError('Previously failed required checks remain required after repair or continuation.')
+            existing = [dict(row) for row in db.execute('SELECT * FROM validation_checks WHERE attempt_id=? AND generation=(SELECT max(generation) FROM validation_checks WHERE attempt_id=?) ORDER BY ordinal', (ident, ident))]
+            plan = [(item['id'], json.dumps(item['argv']), digest) for item in checks]
+            if existing:
+                if [(row['check_id'], row['argv']) for row in existing] != [(item[0], item[1]) for item in plan]:
+                    raise ValueError('Bound required validation checks cannot be removed or changed during repair.')
+                if [(row['check_id'], row['argv'], row['input_digest']) for row in existing] == plan:
+                    return existing
+                if any(row['status'] == 'running' for row in existing):
+                    raise ValueError('Live validation must settle before a new candidate.')
+            generation = existing[0]['generation'] + 1 if existing else 1
+            for ordinal, (check_id, argv, identity) in enumerate(plan):
+                db.execute('INSERT INTO validation_checks(attempt_id,generation,check_id,ordinal,argv,input_digest) VALUES(?,?,?,?,?,?)',
+                           (ident, generation, check_id, ordinal, argv, identity))
+        return [row for row in self.validation(ident) if row['generation'] == generation]
+
+    def update_check(self, ident, check_id, **values):
+        allowed = {'status', 'started_at', 'finished_at', 'pid', 'process_identity', 'exit_code', 'signal', 'cases', 'log_path', 'report_path'}
+        if not values or not set(values) <= allowed:
+            raise ValueError('Invalid validation fields.')
+        with self.connect() as db:
+            changed = db.execute('UPDATE validation_checks SET ' + ','.join(key + '=?' for key in values) +
+                                 ' WHERE attempt_id=? AND check_id=? AND generation=(SELECT max(generation) FROM validation_checks WHERE attempt_id=?)',
+                                 (*values.values(), ident, check_id, ident))
+            if changed.rowcount != 1:
+                raise ValueError('Unknown validation check.')
 
     def enqueue_message(self, ident, attempt_id, turn_id, message_id, text):
         if not re.fullmatch(r'[a-f0-9]{32}', message_id) or not text.strip() or len(text.encode('utf-8')) > 16384:
@@ -267,7 +360,7 @@ class Journal:
                 return dict(prior)
             attempt = db.execute("""SELECT a.* FROM attempts a JOIN runs r ON r.id=a.run_id
                 WHERE a.id=? AND r.id=? AND a.status='running' AND r.status='running' AND r.stop_requested IN (0,?)""", (attempt_id, ident, STOP_AFTER_TASK)).fetchone()
-            if not attempt or not attempt['thread_id'] or not turn_id or attempt['turn_id'] != turn_id:
+            if not attempt or not attempt['thread_id'] or attempt['turn_id'] != turn_id:
                 raise ValueError('That turn is no longer accepting messages. Refresh the run.')
             count = db.execute("SELECT count(*) FROM live_messages WHERE attempt_id=? AND status IN ('queued','sending')", (attempt_id,)).fetchone()[0]
             if count >= 20:

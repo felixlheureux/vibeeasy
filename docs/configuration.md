@@ -847,3 +847,9 @@ contention; transactions never span external work. Host inspection/control comma
 have 10-second deadlines and launch acknowledgement has 20 seconds. The user unit
 uses 60-second stop settlement and no automatic task restart. These local tool
 constants are not SaaS quotas or product environment knobs.
+
+Runner-owned validation accepts one task declaration up to 4 KiB with 1–12 fixed
+check IDs. It reads at most 8 MiB from a newly produced Turbo summary and 4 KiB
+from the end of a private check log to establish a nonempty result; raw log text is
+never included in an automatic repair prompt. Input hashing streams files in 1 MiB
+chunks. These are local runner constants, not product RuntimeConfig values.

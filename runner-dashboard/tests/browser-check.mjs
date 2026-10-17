@@ -28,6 +28,18 @@ try {
       assert.ok(Math.abs(composer.width - activity.width) < 2, `Prompt and activity widths match at ${width}px`);
     }
   }
+  for (const [phase, expected] of [['validating', 'complete · running'], ['repairing', 'complete · failed'], ['closing', 'closing']]) {
+    const response = await context.request.post(`${origin}/fixture/validation-phase?phase=${phase}`,
+      { headers: { Origin: origin }, form: { csrf: 'test-csrf-token' } });
+    assert.equal(response.status(), 200);
+    await expect(page.locator('#task-activity')).toContainText(expected);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Validation phase fits at ${width}px`);
+    }
+  }
+  await context.request.post(`${origin}/fixture/validation-phase?phase=implementing`,
+    { headers: { Origin: origin }, form: { csrf: 'test-csrf-token' } });
   const logUpdate = async (rollout = false) => {
     const response = await context.request.post(`${origin}/fixture/events`, {
       headers: { Origin: origin }, form: { csrf: 'test-csrf-token', ...(rollout ? { rollout: '1' } : {}) },

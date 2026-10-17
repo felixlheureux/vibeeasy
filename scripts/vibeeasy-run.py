@@ -33,6 +33,7 @@ from collections import deque
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from runner_journal import Journal, process_identity
 import runner_queue
+from runner_validation import candidate_digest, plan_for, private_log, reconcile_previous, run_checks
 
 REASONING_EFFORT = "high"
 PERMISSION_MODE = "Approve for me (workspace-write)"
@@ -87,7 +88,7 @@ SCHEMA = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
-        "status": {"type": "string", "enum": ["complete", "blocked", "needs_cloud", "no_work"]},
+        "status": {"type": "string", "enum": ["complete", "blocked", "needs_cloud", "no_work", "ready_for_validation", "ready_for_delivery"]},
         "task_file": {"type": "string"},
         "summary": {"type": "string"},
         "commit_sha": {"type": "string"},
@@ -429,8 +430,8 @@ def preflight(repo, require_clean=False, allow_missing_upstream=False):
     return branch, upstream
 
 
-def verify_delivery(repo, result, branch, upstream):
-    if result.get("local_checks_passed") is not True:
+def verify_delivery(repo, result, branch, upstream, accepted=None):
+    if (result.get("local_checks_passed") if accepted is None else accepted) is not True:
         raise RuntimeError("Agent did not report successful required local checks.")
     sha = result.get("commit_sha", "")
     if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
@@ -448,7 +449,7 @@ def verify_delivery(repo, result, branch, upstream):
     print(f"Remote contains completion commit {sha}", flush=True)
 
 
-def execute(repo, folder, prompt, model, lock_fd=None, reasoning=REASONING_EFFORT):
+def execute(repo, folder, prompt, model, lock_fd=None, reasoning=REASONING_EFFORT, resume_current=False):
     (folder / "prompt.txt").write_text(prompt)
     (folder / "schema.json").write_text(json.dumps(SCHEMA, indent=2))
     from runner_codex import execute_turn
@@ -470,7 +471,7 @@ def execute(repo, folder, prompt, model, lock_fd=None, reasoning=REASONING_EFFOR
         except ImportError:
             print('For formatted live progress: sudo apt install python3-rich', flush=True)
     try:
-        result = execute_turn(repo, folder, prompt, model, reasoning, SCHEMA, lock_fd, journal, attempt_id)
+        result = execute_turn(repo, folder, prompt, model, reasoning, SCHEMA, lock_fd, journal, attempt_id, resume_current)
     finally:
         stop_display.set()
         if display:
@@ -480,6 +481,149 @@ def execute(repo, folder, prompt, model, lock_fd=None, reasoning=REASONING_EFFOR
     if result["status"] not in SCHEMA["properties"]["status"]["enum"]:
         raise RuntimeError("Unknown task outcome.")
     return result
+
+
+MANAGED_POLICY = """
+## Runner-owned local validation
+The runner owns the final local check plan and executes its commands after your coding turn ends.
+Finish source, tests, formatting and generated-source writes, then return status
+ready_for_validation with this exact task_file. Do not run or poll the final complete
+gate and do not commit yet. Your local_checks_passed field is informational only.
+After validation the runner will resume this same conversation with actual failures
+or with closeout instructions. On closeout, edit only the task completion record,
+status/checkboxes and queue metadata; return ready_for_delivery. The runner checks
+metadata and then resumes you to commit/push. Never claim complete before that step.
+"""
+
+
+def metadata_closeout(repo, folder):
+    commands = [
+        ('docs', ['corepack', 'pnpm', 'docs:check']),
+        ('queue', ['python3', '-B', 'scripts/runner_queue.py', '--check']),
+        ('diff', ['git', 'diff', '--check']),
+    ]
+    for name, argv in commands:
+        log = folder / ('metadata-' + name + '.log')
+        with private_log(log) as output:
+            result = subprocess.run(argv, cwd=repo, stdout=output, stderr=subprocess.STDOUT)
+        if result.returncode:
+            return False, f'{name} metadata check failed (exit {result.returncode}); inspect private log {log}'
+    return True, 'docs:check, queue --check and git diff --check passed.'
+
+
+def recover_publication(repo, journal, task, branch, upstream, attempt_id=''):
+    """A completed candidate can finish an interrupted push without replaying work."""
+    if git(repo, 'status', '--porcelain') or runner_queue.metadata(repo, task)['status'] != 'complete':
+        return ''
+    if runner_queue.read_text(repo / 'tasks/README.md') != runner_queue.render(repo):
+        return ''
+    if git(repo, 'log', '-1', '--format=%s') != Path(task).stem:
+        return ''
+    plan = plan_for(repo, task)
+    identity = candidate_digest(repo, task, plan)
+    source_attempt = journal.accepted_attempt(task, identity, [item['id'] for item in plan], delivery_only=True)
+    if not source_attempt:
+        return ''
+    sha = git(repo, 'rev-parse', 'HEAD')
+    remote = git(repo, 'config', '--get', f'branch.{branch}.remote')
+    merge = git(repo, 'config', '--get', f'branch.{branch}.merge')
+    if remote in {'', '.'} or not merge.startswith('refs/heads/'):
+        raise RuntimeError('Established remote branch is unavailable for delivery recovery.')
+    git(repo, 'fetch', remote)
+    if subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', sha, upstream]).returncode:
+        if subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', upstream, sha]).returncode:
+            raise RuntimeError('Upstream diverged; preserve the completed candidate for operator review.')
+        subprocess.run(['git', '-C', str(repo), 'push', remote, 'HEAD:' + merge], check=True)
+    verify_delivery(repo, {'commit_sha': sha, 'local_checks_passed': False}, branch, upstream, accepted=True)
+    if attempt_id:
+        journal.bind_validation(attempt_id, plan, identity)
+        prior = {row['check_id']: row for row in journal.validation(source_attempt) if row['input_digest'] == identity}
+        for item in plan:
+            journal.update_check(attempt_id, item['id'], status='reused', cases=prior[item['id']]['cases'], exit_code=0)
+    return sha
+
+
+def managed_execute(repo, folder, prompt, model, lock_fd, reasoning, journal, attempt_id, task, branch, upstream):
+    reconcile_previous(journal, task)
+    recovered = recover_publication(repo, journal, task, branch, upstream, attempt_id)
+    if recovered:
+        journal.set_phase(attempt_id, 'delivery')
+        return dict(status='complete', task_file=task, summary='Recovered verified publication without replaying validation.',
+                    commit_sha=recovered, local_checks_passed=True, checks=['Prior runner-owned validation receipt'], next_action='')
+    def turn(message, resume=False):
+        return execute(repo, folder, message, model, lock_fd, reasoning, resume)
+
+    checked_identity = ''
+    try:
+        prior_plan = plan_for(repo, task)
+        prior_identity = candidate_digest(repo, task, prior_plan)
+        source_attempt = journal.accepted_attempt(task, prior_identity, [item['id'] for item in prior_plan])
+    except (ValueError, FileNotFoundError):
+        source_attempt = ''
+    if source_attempt:
+        journal.bind_validation(attempt_id, prior_plan, prior_identity)
+        prior = {row['check_id']: row for row in journal.validation(source_attempt) if row['input_digest'] == prior_identity}
+        for item in prior_plan:
+            journal.update_check(attempt_id, item['id'], status='reused', cases=prior[item['id']]['cases'], exit_code=0)
+        checked_identity = prior_identity
+        journal.set_phase(attempt_id, 'closing')
+        result = turn(prompt + MANAGED_POLICY + '\nA prior runner-owned receipt passed for this exact candidate. Inspect the current task evidence and queue, finish metadata-only closeout, then return ready_for_delivery. Do not rerun the complete gate.\n')
+    else:
+        journal.count_turn(attempt_id)
+        result = turn(prompt + MANAGED_POLICY)
+    while True:
+        if result['task_file'] != task:
+            raise RuntimeError('Agent reported a different task than the durable assignment.')
+        if result['status'] == 'ready_for_validation':
+            journal.set_phase(attempt_id, 'validating')
+            passed, detail = run_checks(repo, folder, journal, attempt_id, task, lock_fd)
+            if passed:
+                checked_identity = detail
+                journal.set_phase(attempt_id, 'closing')
+                result = turn('Runner local validation passed for candidate ' + detail +
+                              '. Update the exact task completion evidence and queue, then return ready_for_delivery. '
+                              'Only permitted closeout metadata may change; do not commit yet.', True)
+            else:
+                if 'without runner command support' in detail:
+                    return dict(status='blocked', task_file=task, summary=detail, commit_sha='', local_checks_passed=False,
+                                checks=['Required local check pending'],
+                                next_action='Add and test the named check ID in scripts/runner_validation.py, then continue this task; no local acceptance is claimed.')
+                journal.set_phase(attempt_id, 'repairing')
+                journal.count_turn(attempt_id, repair=True)
+                result = turn('Runner local validation failed. Repair the same assigned task and return ready_for_validation. '
+                              'The required plan remains in the task declaration. Bounded diagnostics:\n' + detail, True)
+            continue
+        if result['status'] == 'ready_for_delivery':
+            if not checked_identity:
+                raise RuntimeError('Closeout requested without runner-owned code acceptance.')
+            plan = plan_for(repo, task)
+            if candidate_digest(repo, task, plan) != checked_identity:
+                journal.set_phase(attempt_id, 'repairing')
+                journal.count_turn(attempt_id, repair=True)
+                result = turn('Closeout changed validation inputs. Restore permitted metadata-only closeout or repair and return ready_for_validation.', True)
+                checked_identity = ''
+                continue
+            if runner_queue.metadata(repo, task)['status'] != 'complete' or runner_queue.read_text(repo / 'tasks/README.md') != runner_queue.render(repo):
+                journal.set_phase(attempt_id, 'closing')
+                result = turn('Task status or generated queue is incomplete. Correct the completion metadata and return ready_for_delivery.', True)
+                continue
+            passed, detail = metadata_closeout(repo, folder)
+            if not passed:
+                journal.set_phase(attempt_id, 'closing')
+                result = turn('Runner metadata closeout failed. Repair and return ready_for_delivery.\n' + detail, True)
+                continue
+            journal.set_phase(attempt_id, 'delivery')
+            result = turn('Runner code and metadata checks passed. Commit only this task-owned candidate with the exact required subject, '
+                          'push to the established upstream, verify remote containment and return complete with the full commit SHA. '
+                          'Do not rerun code checks solely for this metadata closeout.', True)
+            continue
+        if result['status'] == 'complete':
+            if not checked_identity or journal.attempt(attempt_id)['phase'] != 'delivery':
+                raise RuntimeError('Agent completion has no runner-owned validation and closeout receipt.')
+            if candidate_digest(repo, task, plan_for(repo, task)) != checked_identity:
+                raise RuntimeError('Validation inputs changed after acceptance; completion is stale.')
+            verify_delivery(repo, result, branch, upstream, accepted=True)
+        return result
 
 
 def main():
@@ -587,7 +731,7 @@ def run_queue(args, repo, state):
             print(f"Checkout: {repo}; branch: {branch}; upstream: {upstream}", flush=True)
             label = 'Instruction run' if instruction_run else selected or 'No work'
             print(f"Assignment: {label}; model={run['model']}; reasoning={run['reasoning']}; permissions={PERMISSION_MODE}", flush=True)
-            print('Required-check results are agent reports; Git publication is also checked by this runner.', flush=True)
+            print('Task local checks and Git publication are verified by this runner.', flush=True)
             completed = run['completed']
             if not selected and not instruction_run:
                 journal.update_run(ident, status='no_work', finished_at=time.time())
@@ -632,7 +776,9 @@ def run_queue(args, repo, state):
                 prompt = compose_prompt(f'Execute exactly {selected}. Do not change this assignment.', branch, state,
                                         attempt['instructions'], 'instruction' if instruction_run else 'task', context, run['recovery_reason'] if instruction_run else '', bool(run['resume_attempt_id']) and number == 1)
                 try:
-                    result = execute(repo, folder, prompt, run['model'], lock.fileno(), run['reasoning'])
+                    result = (execute(repo, folder, prompt, run['model'], lock.fileno(), run['reasoning'])
+                              if instruction_run else managed_execute(repo, folder, prompt, run['model'], lock.fileno(),
+                                                                       run['reasoning'], journal, attempt_id, selected, branch, upstream))
                     show_result(result)
                     if result['task_file'] != selected:
                         raise RuntimeError('Agent reported a different task than the durable assignment.')
@@ -641,7 +787,8 @@ def run_queue(args, repo, state):
                         journal.finish_attempt(attempt_id, result['status'], message)
                         journal.update_run(ident, status=result['status'], message=message, finished_at=time.time())
                         return 0 if result['status'] == 'no_work' else 2
-                    verify_delivery(repo, result, branch, upstream)
+                    if instruction_run:
+                        verify_delivery(repo, result, branch, upstream)
                     # Completion must also settle the task document and generated queue.
                     if not instruction_run and runner_queue.metadata(repo, selected)['status'] != 'complete':
                         raise RuntimeError('Verified Git delivery did not mark the assigned task complete.')

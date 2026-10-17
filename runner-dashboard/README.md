@@ -4,11 +4,11 @@ A small private control room for the existing [task runner](../docs/vibeeasy-tas
 Use it from your phone or Mac while connected to Tailscale. It runs on the dedicated
 Ubuntu VM as your normal user and reads the actual checkout and existing private logs.
 
-## Planned validation progress
+## Runner validation progress
 
-[Task 537](../tasks/537-runner-owned-validation-lifecycle.md) owns validation as a phase of the current run, with actual command results, automatic repair/closeout handoff and progress projected from the existing journal. The planned UI distinguishes running checks, failed checks, repair, interrupted work and delivery; existing Stop/Continue/Resume/instruction controls remain available. No separate validation service or SSH recovery flow is introduced.
+[Task 537](../tasks/537-runner-owned-validation-lifecycle.md) owns validation as a phase of the current run. The task card shows the runner's phase, active and settled checks, elapsed validation time, coding turns, repair cycles and full-gate invocation count. It links private check logs and the bounded Turbo report. Failed checks resume repair on the same task; successful checks resume metadata closeout and delivery. Stop/Continue/Resume/instruction controls remain available. After a supervisor interruption the run page identifies an exact live validation child and offers **Stop owned validation**; after it settles, Continue inspects its durable terminal receipt. A message sent between managed turns is queued for the next turn with a visible delivery state.
 
-This is planned behavior, not evidence that current test reports are independently verified. Use the [current validation cadence](../docs/testing.md#validation-cadence-and-closeout) now to avoid repeating a full gate for no-op formatting or verified completion-metadata edits.
+The runner records actual process exits and candidate identity; agent result prose does not verify managed checks. Use the [validation cadence](../docs/testing.md#validation-cadence-and-closeout) to avoid repeating a full gate for no-op formatting or verified completion-metadata edits.
 
 ## Install on codex-vm
 
@@ -305,10 +305,10 @@ token. Change the allowed login there and restart the dashboard if needed.
 State: `~/.local/state/vibeeasy-run/<checkout-hash>/journal.sqlite3` (mode 0600).
 This single SQLite journal owns runs, attempts, settings, exact assignments,
 pending notes, immutable instruction snapshots, run kind, parent run, stop requests
-and verification. The version-4 schema upgrade retains existing runs and attempts
+and verification. The in-place schema upgrade retains existing runs and attempts
 and stores recovery context separately from actual operator instructions. It adds
-thread/turn IDs, the source attempt for resume, and durable message receipts. Worker
-termination rejects unsent messages and marks unacknowledged sends unknown. Rejected
+thread/turn IDs, the source attempt for resume, durable message receipts, task phase
+and runner-owned check receipts. Worker termination rejects unsent messages and marks unacknowledged sends unknown; queued messages between managed turns target the next turn. Rejected
 forms stay in the private journal, bounded to 30 drafts of up to 128 KiB each;
 drafts omit CSRF tokens and are confined to their GET page.
 Instruction runs do not release a pending task assignment; only verified task
