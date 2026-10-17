@@ -1,17 +1,34 @@
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { delimiter, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Resolve from this file so Turbo's package cwd cannot select a global pnpm.
 const root = fileURLToPath(new URL("../", import.meta.url));
+const args = process.argv.slice(2);
+const forceFresh = args.includes("--force");
+const typescript = JSON.parse(
+  readFileSync(resolve(root, "node_modules/typescript/package.json"), "utf8"),
+) as { version: string };
+// Turbo hashes this actual runtime identity for the audited typecheck. Version
+// declarations alone cannot distinguish two installed Node/TypeScript toolchains.
+const cacheToolchain = [
+  process.version,
+  process.platform,
+  process.arch,
+  typescript.version,
+].join("/");
 const child = spawn(
   resolve(root, "node_modules/.bin/turbo"),
-  ["run", ...process.argv.slice(2)],
+  ["run", ...args.filter((arg) => arg !== "--force"), "--cache=local:rw"],
   {
     cwd: root,
     stdio: "inherit",
     env: {
       ...process.env,
+      VIBEEASY_CACHE_TOOLCHAIN: cacheToolchain,
+      // Turbo's documented force environment variable reaches nested launchers.
+      ...(forceFresh ? { TURBO_FORCE: "true" } : {}),
       PATH: `${resolve(root, "scripts/bin")}${delimiter}${process.env.PATH ?? ""}`,
     },
   },

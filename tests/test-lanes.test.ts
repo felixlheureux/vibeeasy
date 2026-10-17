@@ -139,10 +139,33 @@ describe("test resource lane ownership", () => {
       expect(tasks[lane]).toEqual({ cache: false, dependsOn: [] });
   });
 
-  it("keeps acceptance execution uncached and exposes an independent package lane", () => {
+  it("allows only the audited contracts typecheck cache and keeps acceptance fresh", () => {
     const { tasks } = JSON.parse(read("turbo.json"));
-    for (const [name, task] of Object.entries(tasks))
+    expect(tasks["@vibeeasy/contracts#typecheck"]).toEqual({
+      cache: true,
+      dependsOn: [],
+      inputs: [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
+        "$TURBO_ROOT$/.node-version",
+        "$TURBO_ROOT$/scripts/repository-tasks.ts",
+      ],
+      env: ["VIBEEASY_CACHE_TOOLCHAIN", "NODE_OPTIONS"],
+      outputs: [],
+    });
+    for (const [name, task] of Object.entries(tasks).filter(
+      ([name]) => name !== "@vibeeasy/contracts#typecheck",
+    ))
       expect(task, name).toHaveProperty("cache", false);
+    const launcher = read("scripts/repository-tasks.ts");
+    expect(launcher).toContain('"--cache=local:rw"');
+    expect(launcher).toContain('TURBO_FORCE: "true"');
+    expect(tasks.typecheck).toEqual({
+      cache: false,
+      dependsOn: ["^typecheck"],
+    });
     const dependencies = tasks["//#test:packages:run"].dependsOn;
     expect(dependencies).toEqual(
       expect.arrayContaining([

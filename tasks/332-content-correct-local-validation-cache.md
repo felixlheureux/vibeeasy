@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [331](331-focused-test-graph-and-complete-gate.md), [324](324-test-performance-baseline-and-proof-inventory.md)
 **Open questions:** none
@@ -128,13 +128,13 @@ An unclassified row means ineligible. Do not replace the audit with a claim that
 
 ## Behavior and acceptance
 
-- [ ] AC1: a useful explicit pure-task allowlist has complete input/output/environment/toolchain evidence;
-- [ ] AC2: effectful/acceptance/default tasks remain uncached with a positive regression guard;
-- [ ] AC3: local-only cache behavior is enforced, including ambient remote settings and log privacy;
-- [ ] AC4: actual relevant perturbations miss and output restoration is byte-correct;
-- [ ] AC5: failures/cancellation/stale generated inputs cannot yield false reusable success;
-- [ ] AC6: forced full validation genuinely executes all required owners, including nested tasks;
-- [ ] AC7: original coverage/thresholds/inventory remain and measured fresh-versus-hit results are reported separately.
+- [x] AC1: a useful explicit pure-task allowlist has complete input/output/environment/toolchain evidence;
+- [x] AC2: effectful/acceptance/default tasks remain uncached with a positive regression guard;
+- [x] AC3: local-only cache behavior is enforced, including ambient remote settings and log privacy;
+- [x] AC4: actual relevant perturbations miss and output restoration is byte-correct;
+- [x] AC5: failures/cancellation/stale generated inputs cannot yield false reusable success;
+- [x] AC6: forced full validation genuinely executes all required owners, including nested tasks;
+- [x] AC7: original coverage/thresholds/inventory remain and measured fresh-versus-hit results are reported separately.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -218,3 +218,17 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Include the eligibility table, invalidation matrix, remote-contact proof, fresh nested-execution evidence and separate fresh/hit timing samples.
+
+### Completed local evidence — 2026-10-16
+
+**Starting state and ownership.** `main` at `b7a913a7`, tracking `origin/main`; index, worktree and untracked inventory were empty. Task 324's current inventory and Task 331's 32-node complete graph were the predecessors. The historical Task 206 all-uncached decision was superseded only for this qualified pilot. No Task 497 work or other task diff was present. No cloud, provider fixture, deployment or CI cache was used.
+
+**Eligibility (AC1).** One allowlisted task: `@vibeeasy/contracts#typecheck`, exact command `tsc --noEmit`. It checks public schema/DTO TypeScript and tests, reads no external mutable service, filesystem fixture, SQL, JSON, subprocess output or credentials, and creates no generated file. The package imports its own source and pinned `zod`; it has no internal workspace dependency. Its package source/test files and package config are covered by `$TURBO_DEFAULT$`; root `tsconfig.base.json`, lockfile, workspace file, `.node-version` and launcher are explicit inputs. Turbo's package/external dependency hashes additionally cover package metadata and lock resolution. The launcher's actual Node version, OS, architecture and installed TypeScript version enter Turbo's `env` hash as `VIBEEASY_CACHE_TOOLCHAIN`; `NODE_OPTIONS` is also hashed. A different toolchain identity misses; the committed Node declaration alone is not treated as runtime identity. There is no generated-file staleness risk because `--noEmit` has `outputs: []`; the only restored artifact is Turbo's own log. A successful log contained exactly `$ tsc --noEmit` (15 bytes), with no customer data or credential value. Test, build, generated type/UI checks, PostgreSQL, workerd/CLI, Vite/D1, native, browser, provider and aggregate nodes remain explicitly `cache:false` because their execution/outputs have separate unqualified effects or proof ownership. `tests/test-lanes.test.ts` positively pins the allowlist and every exclusion.
+
+**Pinned behavior and implementation (AC2–AC3).** Installed Turbo `2.11.7` reports `--cache=local:rw` as the local-only selector and `TURBO_FORCE` as the environment form of `--force`; its CLI rejects combining `--force` and `--cache`. The launcher therefore consumes `--force`, sets `TURBO_FORCE=true` and always passes `--cache=local:rw`. Strict Turbo environment mode passes the force marker through nested scripts. The installed binary's dry run listed all explicit root inputs, `NODE_OPTIONS` and the hashed toolchain marker; the run summary contained hashes rather than the marker's raw value. Official [caching](https://turborepo.dev/docs/crafting-your-repository/caching), [configuration](https://turborepo.dev/docs/reference/configuration) and [run](https://turborepo.dev/docs/reference/run) document logs/outputs, `$TURBO_DEFAULT$`, env hashing, local cache and force semantics. With synthetic `TURBO_API`, `TURBO_TOKEN` and `TURBO_TEAM` directed to an owned loopback HTTP listener, a forced task passed and the listener observed **zero requests**; Turbo reported remote caching disabled. The cached tar manifest held only `packages/contracts/.turbo/turbo-typecheck.log` (15 bytes); no other artifact or sensitive output was admitted.
+
+**Actual invalidation matrix (AC4–AC5).** In a disposable source copy with its own Turbo cache, the unchanged input hit in 0.31s. Editing a Contracts test file missed (1.99s), editing implementation source missed (1.94s), root tsconfig missed (1.90s), lockfile missed (2.03s), `.node-version` missed (2.04s), and changing hashed `NODE_OPTIONS` missed (1.92s); each restored input hit again. An unrelated `docs/README.md` edit still hit (0.31s). A deliberate TypeScript error returned exit 2 on **two** identical executions, each a miss; no failed success was replayed. A separately altered long-running task was killed after command launch (exit -9); the same-input dry key remained `MISS`. A warm forced run actually executed in 2.00s. There is no internal imported dependency, non-import fixture or generated file for this task, so those matrix rows are inapplicable rather than presumed hits. Lockfile perturbation covered the pinned external dependency; root tsconfig covered the non-import config read. Deleting the required Turbo log before a real warm hit restored it with the same SHA-256 `8366207267355d3e3d5bf3bf6e8c94c5f93f6078c34f08973fa2b38cdda6cc92`. No generated output is claimed.
+
+**Fresh execution and coverage (AC6–AC7).** In a disposable nested Turbo fixture, a normal outer call gave the inner Contracts typecheck a hit, whereas the forced outer call gave both outer and inner executions a bypass. The actual `corepack pnpm check --force --summarize` passed **32/32 tasks, 0 cached** in **8m12.832s** (`.turbo/runs/3KnbrYUh5EMu4XFAsYtdiYMSjwq.json`), including a fresh Contracts typecheck, root 377/377 tests (with lane guard 9/9), Platform PostgreSQL 521/521, Auth PostgreSQL 36/36, local Worker/CLI lanes, builds, static checks and the nested Vite/D1 restart command. Task 324's 32-node discovery inventory remains 32; no test selection, assertions, numeric coverage configuration or thresholds changed. As Task 324 established, numeric coverage tooling/thresholds are absent, so no percentage is claimed. Separate pilot timing samples: uncached pre-change 1.95s; cache-enabled miss 1.99s; warm hit 0.29s; forced warm execution 1.99s (outer wall times). Full-gate timing is not compared with that focused hit.
+
+**Verification and cleanup.** Focused graph test 9/9, `check:architecture`, `docs:check`, `lint`, `git diff --check`, dry graph 32 nodes and the fresh full gate passed. Initial sandboxed graph/docs commands failed at subprocess `EPERM`; the same local checks passed with VM permission. A first cancellation probe raced task completion and was discarded; the long-running fixture above supplied the usable cancellation result. The disposable copy's linked `node_modules` caused pnpm to rewrite the main ignored install; it was stopped and restored with `corepack pnpm install --offline --frozen-lockfile --store-dir /home/felix/.local/share/pnpm/store` (1092/1092 reused, zero downloads) before final checks. No tracked dependency or lockfile changed. Temporary probes and the disposable copy are removed at closeout; no owned process remains. Docs impact: `docs/testing.md` and `docs/local-development.md` now distinguish local cached feedback from `check --force` acceptance. **Open questions: none.**

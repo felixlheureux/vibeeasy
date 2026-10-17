@@ -199,29 +199,30 @@ corepack pnpm check
 
 `pnpm check` runs the deterministic local validation stack. It must not require real GitHub/Cloudflare/SaaS credentials. pnpm owns installation, the lockfile and individual package scripts; Turbo owns repository-wide scheduling for `check`, `test`, `typecheck` and `build`. `turbo.json` caps outer concurrency at one task, independent of host CPU count. Package-local Auth/Platform `test` commands launch the same Turbo `test:lanes` aggregate; unit, PostgreSQL, direct Worker and CLI runtime tasks remain visible to the scheduler. Selected package tests and resource leaves do not run dependency-package test suites first; the complete gate reaches those suites through `test:root`. Ordinary Node/jsdom package configs compose `vitest.shared.ts` with a two-worker ceiling per invocation, including both dashboard projects; resource-specific runtime/fixture policies stay in their owning configs. See [shared test policy](testing.md#prerequisites) for defaults and allowed overrides. `scripts/repository-tasks.ts` launches Turbo with a local `pnpm` shim that resolves through Corepack, so an unrelated global pnpm cannot override the repository pin. Use `pnpm tasks` for direct filtered Turbo operations; root commands use this same launcher.
 
-The one-task default bounds heavyweight work on this development host; Task 336 owns any measured change to that policy. Do not use `--parallel`, which bypasses the cap. Task caching is disabled; Task 332 owns the separate declared-input/output/environment audit. Strict environment mode forwards only the listed local Docker/Testcontainers and CI/metrics controls, plus Turbo’s built-in system variables; provider credentials are not part of the ordinary graph.
+The one-task default bounds heavyweight work on this development host; Task 336 owns any measured change to that policy. Do not use `--parallel`, which bypasses the cap. Only `@vibeeasy/contracts#typecheck` may use the local Turbo cache. Its audited input set includes the package source, root TypeScript config, lockfile, workspace configuration, launcher, Node declaration, actual Node/OS/architecture/TypeScript identity and `NODE_OPTIONS`; it emits no generated files. Every other task, including all tests, builds, generated-file checks and acceptance nodes, stays uncached. The launcher always selects local-only cache access, even when ambient remote-cache credentials are configured. Strict environment mode retains the listed local Docker/Testcontainers and CI/metrics controls, plus Turbo’s built-in system variables; provider credentials are not part of the ordinary graph.
 
 Inspect scheduling and filter packages with:
 
 ```bash
 corepack pnpm check --dry=json
 corepack pnpm check --summarize
+corepack pnpm check --force --summarize
 corepack pnpm tasks typecheck --filter='@vibeeasy/platform...'
 corepack pnpm tasks test --filter=@vibeeasy/contracts
 corepack pnpm tasks test:integration --filter=@vibeeasy/platform
 corepack pnpm tasks test:lanes --filter=@vibeeasy/platform
 ```
 
-The dependency-inclusive filter selects the Platform package and its dependencies. A plain `--filter=@vibeeasy/platform` selects only that package as an entry point; a selected leaf runs its own fixture preflight, without dependency-package test suites. Run summaries and task logs live in ignored `.turbo/` directories. A failed prerequisite prevents dependent checks from running and returns non-zero.
+The dependency-inclusive filter selects the Platform package and its dependencies. A plain `--filter=@vibeeasy/platform` selects only that package as an entry point; a selected leaf runs its own fixture preflight, without dependency-package test suites. Ordinary `check` may replay the audited typecheck result; use `check --force` for complete fresh execution. The launcher carries Turbo's force setting into nested Turbo commands. Run summaries and task logs live in ignored `.turbo/` directories. A failed prerequisite prevents dependent checks from running and returns non-zero.
 
-Use a named file or title for iteration; Vitest fails an empty selection by default. A direct `--filter ... exec vitest run --config ... <file>` passes the file only to Vitest. A package lane script runs its whole lane; a package `test` command runs its aggregate. The root `check` remains the complete fresh completion gate. It includes App/Basic/Website/Game tests, all ordinary package lanes, Worker/CLI, typechecks, builds, static checks and the serial fixed-port Vite/D1 restart journey. Native, hosted/provider, OAuth browser and LLM suites retain their separate explicit owners.
+Use a named file or title for iteration; Vitest fails an empty selection by default. A direct `--filter ... exec vitest run --config ... <file>` passes the file only to Vitest. A package lane script runs its whole lane; a package `test` command runs its aggregate. The root `check --force` is the complete fresh completion gate. It includes App/Basic/Website/Game tests, all ordinary package lanes, Worker/CLI, typechecks, builds, static checks and the serial fixed-port Vite/D1 restart journey. Native, hosted/provider, OAuth browser and LLM suites retain their separate explicit owners.
 
 | Changed area | Focused iteration | Completion obligation |
 | --- | --- | --- |
-| Pure helper | Named package/file unit test | Affected owner and fresh `pnpm check` |
-| Project service or SQL | Selected real PostgreSQL integration file/case | Relevant race/migration owner and fresh `pnpm check` |
-| Auth or protocol | Exact Auth/Platform runtime and boundary tests | Each affected trust boundary and fresh `pnpm check` |
-| App runtime, persistence or migrations | App Worker/client tests and `test:starter:live-d1` | Restart proof and fresh `pnpm check` |
+| Pure helper | Named package/file unit test | Affected owner and fresh `pnpm check --force` |
+| Project service or SQL | Selected real PostgreSQL integration file/case | Relevant race/migration owner and fresh `pnpm check --force` |
+| Auth or protocol | Exact Auth/Platform runtime and boundary tests | Each affected trust boundary and fresh `pnpm check --force` |
+| App runtime, persistence or migrations | App Worker/client tests and `test:starter:live-d1` | Restart proof and fresh `pnpm check --force` |
 | Documentation only | `docs:check` and affected static owner | Report only those checks; do not infer runtime proof |
 
 Focused commands include the current package scripts such as:

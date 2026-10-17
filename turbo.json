@@ -12,12 +12,27 @@
     "DOCKER_CERT_PATH",
     "TESTCONTAINERS_*",
     "WRANGLER_SEND_METRICS",
-    "CLOUDFLARE_SEND_METRICS"
+    "CLOUDFLARE_SEND_METRICS",
+    "TURBO_FORCE"
   ],
   "tasks": {
     "typecheck": {
       "cache": false,
       "dependsOn": ["^typecheck"]
+    },
+    "@vibeeasy/contracts#typecheck": {
+      "cache": true,
+      "dependsOn": [],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
+        "$TURBO_ROOT$/.node-version",
+        "$TURBO_ROOT$/scripts/repository-tasks.ts"
+      ],
+      "env": ["VIBEEASY_CACHE_TOOLCHAIN", "NODE_OPTIONS"],
+      "outputs": []
     },
     "test": {
       "cache": false,
