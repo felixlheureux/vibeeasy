@@ -208,8 +208,9 @@ Do not create a development/staging WfP namespace merely for naming symmetry.
 Auth OAuth protocol storage uses environment-scoped KV namespaces `oauth-dev` and `oauth-prd`, owned by OpenTofu.
 
 Project source archives use `development-source/v1/<provider-backup-uuid>.tar.zst` in the environment-owned private bucket. PostgreSQL artifact records establish Project ownership; names alone do not. Local `vibeeasy/dev` has no required remote.
+The unselected saved-source adapter uses `development-source/v1/<internal-project-uuid>/files/<sha256>` and `development-source/v1/<internal-project-uuid>/manifests/<canonical-manifest-sha256>.json` in that same private bucket. Only the Worker derives keys from a trusted internal Project UUID and a validated digest; manifests contain no storage addresses. These keys are immutable content identities, not ownership proof or a latest-source pointer. PostgreSQL publication in 475 will establish the business reference. The existing archive format remains active until cutover.
 
-The defined saved-source manifest yields a content SHA-256 revision. Future immutable R2 keys remain Project-scoped and Worker-derived from authorized internal Project identity; the digest alone grants no ownership or read/delete authority. Task 474 owns the key layout and storage behavior, and the active archive key above remains in use until the later cutover.
+The defined saved-source manifest yields a content SHA-256 revision. The digest alone grants no ownership or read/delete authority. The active archive key above remains in use until the later cutover.
 
 # 6. Stable per-Project identity token
 

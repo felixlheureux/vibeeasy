@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [473](473-native-source-capture.md)
 **Open questions:** none
@@ -96,12 +96,12 @@ Choose small helper names/file splits and repository-consistent test placement. 
 
 ## Behavior and acceptance
 
-- [ ] AC1: Project-scoped immutable file objects are checksum-verified before the complete manifest is written; bounded reads reject missing, altered or cross-Project objects without advancing business state. Every locked decision and named milestone remains required.
-- [ ] AC2: Milestone 2's concrete deliverable (implement exact bounded reads) is implemented through the canonical owners and proven.
-- [ ] AC3: Milestone 3's concrete deliverable (prove unknown outcomes at the r2 boundary) is implemented through the canonical owners and proven.
-- [ ] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
-- [ ] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
-- [ ] AC6: Required focused/final checks and documentation are current, with exact commands, remaining external limitations and owned cleanup reported.
+- [x] AC1: Project-scoped immutable file objects are checksum-verified before the complete manifest is written; bounded reads reject missing, altered or cross-Project objects without advancing business state. Every locked decision and named milestone remains required.
+- [x] AC2: Milestone 2's concrete deliverable (implement exact bounded reads) is implemented through the canonical owners and proven.
+- [x] AC3: Milestone 3's concrete deliverable (prove unknown outcomes at the r2 boundary) is implemented through the canonical owners and proven.
+- [x] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
+- [x] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
+- [x] AC6: Required focused/final checks and documentation are current, with exact commands, remaining external limitations and owned cleanup reported.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -143,6 +143,10 @@ Delete obsolete owned paths and instructions completely; map retained assertions
 
 ## Verification
 
+```runner-validation
+{"checks":["complete"]}
+```
+
 Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
 
 ### Tests / verification ladder
@@ -170,3 +174,13 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+
+### Completed local evidence — 2026-10-17
+
+- Base/branch/upstream: clean `main` at `faec04b2`, tracking `origin/main`; no unrelated index, worktree, untracked files or owned processes at admission. Predecessor 473 is complete and pushed. The old DirectoryBackup path stays active until later cutover.
+- Added the unselected `R2SourceRevisionStore` over the existing private source binding. It derives internal Project/digest keys, serially uploads bounded staged file streams with R2 SHA-256 and conditional writes, verifies stored bytes, then writes and verifies the canonical manifest. It exposes exact selected manifest/file reads. It has no SQL head or R2 latest pointer.
+- Focused local proof: `corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.runtime.config.ts tests/runtime/source-revision-store.runtime.test.ts` passed 6/6 on source blob `a79d188f78b4fe0becc516369623c3f7e531d66f` and test blob `ccbef1c5083676bdc959fe25268aa05f0560dab6`. The first sandboxed attempt could not bind localhost; the authorized unsandboxed rerun reached workerd. A first injected proxy failed due to native receiver binding and was corrected. Workerd printed disconnected-reader diagnostics for injected failed streams despite test exit 0. `tsc --noEmit` and Biome focused checks passed on the final source/test candidate.
+- The [parent ledger](471-background-source-autosave-plan.md#implementation-handoff-and-acceptance-ledger) maps candidate cases and outstanding external ownership. Cloud R2, SQL publication and integrated hosted proof remain with later tasks. No deployment, provider fixture or shared resource changed.
+- Dependency decision: Reused the existing Worker R2 binding, canonical manifest/Zod policy, Node SHA-256 streaming and `FixedLengthStream`; no S3 credentials or new provider client. The pinned Worker API exposes `put(..., { onlyIf, sha256 })`, conditional null and object SHA-256 metadata. [Cloudflare R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/) documents those semantics; [R2 consistency](https://developers.cloudflare.com/r2/reference/consistency/) documents binding read-after-write consistency. A lost response is still treated as unknown until exact-key inspection. ETag is not used as a content hash.
+- Managed local acceptance: the runner executed `corepack pnpm check --summarize` on input digest `dc01e06db9bf6acac3219ea25486da4ef565f053897c9c2d4cdbb0e8711aeafa` (identical start/end), exit 0, 40/40 tasks successful, 35 executed and 5 qualified local cache hits, no failed tasks. The saved report is `.turbo/runs/3Kq2ht0qUB3P76kwLipCrRG9QVw.json`; terminal evidence is `validation-1-complete-terminal.json` in the runner-owned task session. The platform Worker test lane passed within that gate. No hosted/provider proof is claimed. Completion evidence, AC status and queue changes are metadata closeout after the validated source/test candidate.
+- AC1–AC3: the six focused Worker cases and complete gate prove immutable Project-scoped file/manifest storage, selected bounded reads, checksum failures, conditional null and lost-response convergence. AC4: the parent 471 ledger names each fault and observation; no later child is claimed. AC5: diff review found no new binding, public provider type, SQL head or latest pointer; existing DirectoryBackup callers/tests remain intact. AC6: focused TypeScript/Biome/architecture/docs checks and the runner complete gate passed. No owned process or temporary probe remains. Open questions: none.
