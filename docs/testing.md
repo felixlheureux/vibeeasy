@@ -253,6 +253,10 @@ internal source-only fixture, exact digest/Git identity, no dashboard bridge mar
 and fail-closed retired refs. App workerd/D1 tests retain local signup/login/session,
 protected data/logout, direct-origin/forwarded/callback rejection and HTTPS-only
 Live separation. The removed preview-proxy session branch has no compatibility test.
+The App Notes worker test is an explicit unpublished authoring-only exception to
+byte parity; retained App v1 still has its exact digest, Git identity, manifest
+and forbidden-marker checks. Its test bytes change only through a separate
+authorized App publication.
 The real PostgreSQL Accounts-capability owner additionally proves migration 0030
 rejects active/archived unsaved and staged consumers, preserves exact checkpoint
 and backup metadata, retains immutable triggers and converges on migration replay.
@@ -1207,6 +1211,11 @@ bounds, database rate limiting and two-user Notes isolation. Signup grants no ro
 bootstrap field or verified email. Retired internal/admin endpoints return 404
 without credential/session writes. An intentionally closed source policy is
 verified through direct registration and the client form.
+Notes-only cases create a fresh user and stored signed session per test with
+Better Auth's test-only `testUtils` plugin. They clear their file-local D1 fixture
+in foreign-key order through one batch before each case; every Notes request
+still uses the production Hono/Better Auth session path. The auth suite retains
+the full HTTP signup, login, cookie, ownership and logout journey.
 
 Client tests control the narrow auth client and subscription updates to prove
 session gating, signup validation/submission, pending/duplicate handling, fixed

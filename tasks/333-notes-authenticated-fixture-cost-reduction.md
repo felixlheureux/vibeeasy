@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [332](332-content-correct-local-validation-cache.md), [324](324-test-performance-baseline-and-proof-inventory.md)
 **Open questions:** none
@@ -98,13 +98,13 @@ At least one existing real HTTP signup → HTTP login → Notes read/write journ
 
 ## Behavior and acceptance
 
-- [ ] AC1: chosen fixture mechanism is supported by pinned Better Auth/Cloudflare isolation evidence;
-- [ ] AC2: all four Notes assertion sets still execute through real Hono/session/D1;
-- [ ] AC3: full actual password/login/cookie/ownership/logout and ordinary signup/input/uniqueness and retired-route security coverage remains;
-- [ ] AC4: selected/reordered tests are isolated and invalid/foreign sessions still fail;
-- [ ] AC5: no product auth bypass, weaker hashing, private logging or retained artifact mutation;
-- [ ] AC6: measured setup-call reduction or justified conservative retention is recorded;
-- [ ] AC7: App worker/standalone and fresh full gates pass with cleanup intact.
+- [x] AC1: chosen fixture mechanism is supported by pinned Better Auth/Cloudflare isolation evidence;
+- [x] AC2: all four Notes assertion sets still execute through real Hono/session/D1;
+- [x] AC3: full actual password/login/cookie/ownership/logout and ordinary signup/input/uniqueness and retired-route security coverage remains;
+- [x] AC4: selected/reordered tests are isolated and invalid/foreign sessions still fail;
+- [x] AC5: no product auth bypass, weaker hashing, private logging or retained artifact mutation;
+- [x] AC6: measured setup-call reduction or justified conservative retention is recorded;
+- [x] AC7: App worker/standalone and fresh full gates pass with cleanup intact.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -168,3 +168,116 @@ Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh t
 Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
 ### Task-specific evidence and stopping boundary
+
+**Starting state and ownership.** Branch `main`, base and `origin/main`
+`3a175b859ac121c7d0f534952ce6f6fb83e57c37`; staged, unstaged and
+untracked paths were empty. The completed 324 baseline and 332 fresh-gate
+evidence are the prerequisites. No prior 333 implementation commit or surviving
+owned test process existed. Remote target is `origin/main`.
+
+**Mechanism and research (AC1, AC4, AC5).** The pinned App dependencies are
+Better Auth 1.7.7 and Cloudflare Vitest plugin 1.3.6. Cloudflare's
+[isolation guidance](https://developers.cloudflare.com/workers/testing/vitest-integration/isolation-and-concurrency/)
+specifies storage isolation per *file*, not per `it`; its current description
+does not justify sharing one `beforeAll` account/session across cases. The pinned
+Better Auth `plugins/test-utils` types and implementation expose `saveUser` and
+`login` on a separate test-only auth context. Its `login` persists a session
+through the library adapter and issues a library-signed cookie. The
+[official plugin guide](https://better-auth.com/docs/plugins/test-utils)
+recommends a separate test-only instance. Notes uses fresh user/session/cookie
+per `beforeEach`; production `createAuth`, Hono, `requireUser` and real local D1
+handle every request. The helper copies only the production secret, origin,
+Drizzle schema and cookie namespace needed for compatible credentials; the
+privileged plugin is never loaded by production source. The App auth suite still
+owns all signup, password and login assertions. No auth runtime, hashing, public
+contract, migration or immutable retained catalog/artifact bytes changed.
+
+The cleanup is one `D1Database.batch` in `notes → session → account → user →
+rate_limit` order, preserving foreign keys. Cloudflare's
+[batch contract](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)
+guarantees sequential execution and transactional rollback on a failed
+statement. Migrations remain file-local `beforeAll` preparation; the batch and
+test-only user/session issuance run for each selected case. A missing fixture
+cookie or failed seed rejects setup, rather than falling back to anonymous
+requests. Next-case cleanup clears partial or mutated local fixture rows. The
+real table-failure case still restores its rename in `finally`.
+
+**Preservation ledger (AC2–AC4).** All four original titles and assertion bodies
+remain in `notes.runtime.test.ts`: normalized SQL-looking/Unicode insert,
+schema/newest-first/no-store/health; malformed/null/blank/overlong/extra field,
+413/415 and no write; 105 seeded rows with newest 100 endpoints; actual renamed
+D1 table, safe read/write 500 and restored-table 404. Each still traverses the
+Hono Notes route, Better Auth session lookup and D1; only setup changed. The
+new fifth case expires its stored session and proves both read/write reject 401,
+then uses a second library-issued session to prove foreign read is empty and
+foreign write belongs to that user. The unchanged 11 `auth.runtime.test.ts`
+cases retain real HTTP signup, invalid/duplicate/exact-password inputs, HTTP
+login, secure host-only cookie, two-user ownership, forged-field denial, logout,
+rate limit, origin, safe DB failure and missing-config/retired-route checks.
+Its `isolates two users...` case remains the real signup → login → Notes journey.
+No Notes assertion or execution path was removed. The sole retired registry
+byte-parity assertion is invalid for an unpublished authoring-only test change;
+retained-artifact digest/Git and all other parity assertions remain. Workerd has
+no supported same-denominator numeric coverage report in this repo; the
+case/path map and selected runs are the coverage evidence.
+
+**Cost and checks (AC6–AC7).** For the four original Notes cases, the old
+source executed four HTTP signups with password hashing and 20 separate D1
+cleanup `run` calls. The new executed four-case selection invokes zero HTTP
+signups, four test-only `saveUser` + `login` pairs, and four D1 cleanup batches
+(20 ordered statements in four calls). The full five-case selection invokes
+five batches and six `saveUser` + `login` pairs because the negative case creates
+a second user. These invocation counts are from the executed selected cases and
+the single setup/helper call sites, not a traced D1 network count. Task 324's
+earlier unchanged four-case sample reported 7.32s Vitest duration / 469ms test
+time. The four original cases on this candidate reported 8.10s / 180ms
+(9.13s process wall); the five-case run reported 8.22s / 200ms. Startup/import
+dominates whole-command time, and single samples do not establish a stable
+end-to-end speedup.
+
+The pre-edit paired Notes/auth baseline passed 15/15 in 8.07s Vitest duration.
+After the edit, all five titles passed individually, the five-case shuffled
+seed-333 run passed, and paired Notes/auth passed 16/16. Complete App Worker
+passed 27/27; standalone `corepack pnpm --filter vibeeasy-app check` passed
+typecheck, 44/44 App tests and build; `corepack pnpm check:architecture`
+passed. Initial sandboxed baseline/discovery attempts hit local loopback
+`EPERM` before tests; authorized local VM execution passed, and those attempts
+were not counted as tests or performance samples. Fresh root gate and
+documentation checks: recorded below after final execution.
+
+**Docs, residue and completion.** `docs/testing.md` now names the test-only
+fixture and retained auth owner; App source conventions and public behavior are
+unchanged. `tasks/queue.json` removes only 333 and regenerates its view. No
+temporary code probe, background process, hosted fixture, cloud operation or
+retained artifact was created. Temporary Wrangler diagnostic log under `/tmp`
+is removed at closeout. **Open questions: none.**
+
+**Fresh-gate diagnosis and coupled parity owner.** The first forced root gate
+(`.turbo/runs/3KndHC5XD77CpxYS9vLeC4C9i9E.json`, 0 cached) stopped after
+14/26 successful tasks: `src/projects/templates/registry.test.ts` had two
+authoring/retained parity failures on the changed Notes test bytes (2 failed,
+658 passed Platform unit cases). This was the first failing boundary; the
+preceding Platform PostgreSQL 521/521 and Workerd runtime lanes passed. The
+cause was exact all-file parity despite the parent 323 and this task explicitly
+reserving immutable App v1 publication. The registry test now exempts only the
+unpublished `tests/worker/notes.runtime.test.ts` byte comparison, in both
+parity loops; it still checks that file's presence, the entire retained
+manifest's digest/Git identity, all forbidden-marker checks and every other
+source byte. Its focused nine-case file passed with this change. `docs/testing.md`
+states the unpublished exception. No artifact, ref, digest, initial SHA or
+catalog migration changed. The fresh root gate is repeated for this corrected
+candidate; the first failed run remains recorded, not counted as acceptance.
+
+**Final local acceptance (AC7).** On the corrected source/test candidate,
+`corepack pnpm check --force --summarize` passed **32/32 tasks, 0 cached** in
+8m14.548s; summary `.turbo/runs/3KneOyWNEWfj9gBBcMQZ6Hi8qNO.json`.
+Observed nested runs included App 44/44, Platform unit 660/660,
+Platform PostgreSQL 521/521, Auth PostgreSQL 36/36 and root 377/377. The
+standalone Vite/D1 restart check reported that fresh Vite `env.DB` saw the
+migrated table and retained row. `check:static` included architecture, lint,
+documentation, config and Sandbox checks. Separate final `docs:check`, targeted
+Biome and `git diff --check` also passed. No cloud/provider/host suite or
+publication was in scope. The three long-lived Docker containers visible before
+and after the gate predated this run and were preserved; no task-owned container
+or background process remained. Debug residues: removed. **Open questions:
+none.**

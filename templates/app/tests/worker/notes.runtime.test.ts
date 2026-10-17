@@ -1,6 +1,11 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { betterAuth } from "better-auth";
+import { testUtils } from "better-auth/plugins";
+import { drizzle } from "drizzle-orm/d1";
 import { beforeAll, beforeEach, expect, it } from "vitest";
+import * as schema from "../../src/server/db/schema";
 import {
   CreateNoteResponseSchema,
   NotesResponseSchema,
@@ -11,27 +16,40 @@ beforeAll(async () => {
 });
 let cookie = "";
 let userId = "";
-beforeEach(async () => {
-  for (const table of ["notes", "session", "account", "user", "rate_limit"])
-    await env.DB.prepare(`DELETE FROM ${table}`).run();
-  const response = await exports.default.fetch(
-    new Request("https://app.test/api/auth/sign-up/email", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: "https://app.test",
-      },
-      body: JSON.stringify({
-        name: "A",
-        email: "a@app.test",
-        password: "test-password-123",
-      }),
+let token = "";
+
+async function notesSession(email: string) {
+  // This privileged plugin exists only in the test file. Production requests
+  // still resolve the stored session through createAuth/getSession.
+  const auth = betterAuth({
+    secret: env.BETTER_AUTH_SECRET,
+    baseURL: env.VIBEEASY_APP_ORIGIN,
+    database: drizzleAdapter(drizzle(env.DB, { schema }), {
+      provider: "sqlite",
+      schema,
     }),
+    advanced: {
+      cookiePrefix: "vibeeasy-app",
+      database: { joins: true },
+    },
+    plugins: [testUtils()],
+    telemetry: { enabled: false },
+  });
+  const test = (await auth.$context).test;
+  const user = await test.saveUser(test.createUser({ email, name: email }));
+  const login = await test.login({ userId: user.id });
+  const cookie = login.headers.get("cookie");
+  if (!cookie) throw new Error("Notes test session has no cookie");
+  return { userId: user.id, cookie, token: login.token };
+}
+
+beforeEach(async () => {
+  await env.DB.batch(
+    ["notes", "session", "account", "user", "rate_limit"].map((table) =>
+      env.DB.prepare(`DELETE FROM ${table}`),
+    ),
   );
-  expect(response.status).toBe(200);
-  userId = ((await response.clone().json()) as { user: { id: string } }).user
-    .id;
-  cookie = (response.headers.get("Set-Cookie") ?? "").split(";")[0];
+  ({ userId, cookie, token } = await notesSession("a@app.test"));
 });
 const request = (path = "/api/notes", init?: RequestInit) =>
   exports.default.fetch(
@@ -120,4 +138,44 @@ it("returns only a safe error when the real D1 query fails", async () => {
   const missing = await request("/api/missing");
   expect(missing.status).toBe(404);
   expect(await missing.json()).toEqual({ error: { code: "not_found" } });
+});
+
+it("rejects an expired session and confines another valid user to their notes", async () => {
+  expect((await post(JSON.stringify({ text: "private" }))).status).toBe(201);
+  const other = await notesSession("b@app.test");
+  const foreignRead = await request("/api/notes", {
+    headers: { Cookie: other.cookie },
+  });
+  expect(foreignRead.status).toBe(200);
+  expect(await foreignRead.json()).toEqual({ notes: [] });
+  const foreignWrite = await request("/api/notes", {
+    method: "POST",
+    headers: { Cookie: other.cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "other" }),
+  });
+  expect(foreignWrite.status).toBe(201);
+  expect(
+    await env.DB.prepare("SELECT user_id FROM notes WHERE text = ?")
+      .bind("other")
+      .first(),
+  ).toEqual({ user_id: other.userId });
+  await env.DB.prepare("UPDATE session SET expires_at = 0 WHERE token = ?")
+    .bind(token)
+    .run();
+  for (const response of [
+    await request(),
+    await post(JSON.stringify({ text: "denied" })),
+  ]) {
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({
+      error: { code: "unauthenticated" },
+    });
+  }
+  expect(
+    await env.DB.prepare(
+      "SELECT count(*) AS count FROM notes WHERE user_id = ?",
+    )
+      .bind(userId)
+      .first(),
+  ).toEqual({ count: 1 });
 });
