@@ -505,7 +505,10 @@ def metadata_closeout(repo, folder):
     for name, argv in commands:
         log = folder / ('metadata-' + name + '.log')
         with private_log(log) as output:
-            result = subprocess.run(argv, cwd=repo, stdout=output, stderr=subprocess.STDOUT)
+            try:
+                result = subprocess.run(argv, cwd=repo, stdout=output, stderr=subprocess.STDOUT)
+            except OSError as error:
+                return False, f'{name} metadata command could not start: {type(error).__name__}: {str(error)[:500]}'
         if result.returncode:
             return False, f'{name} metadata check failed (exit {result.returncode}); inspect private log {log}'
     return True, 'docs:check, queue --check and git diff --check passed.'
@@ -553,6 +556,29 @@ def managed_execute(repo, folder, prompt, model, lock_fd, reasoning, journal, at
     def turn(message, resume=False):
         return execute(repo, folder, message, model, lock_fd, reasoning, resume)
 
+    seen_repairs = set()
+    def repair(detail, candidate='', phase='repairing'):
+        signature = (phase, candidate, detail)
+        if signature in seen_repairs:
+            return dict(status='blocked', task_file=task, summary='A previous repair failure recurred without a new candidate.',
+                        commit_sha='', local_checks_passed=False, checks=['Required acceptance remains incomplete'],
+                        next_action=detail[:1000] + ' Inspect the unchanged task and receipt before continuing.')
+        seen_repairs.add(signature)
+        journal.set_phase(attempt_id, phase)
+        journal.count_turn(attempt_id, repair=True)
+        return turn('Repair the same assigned task and return ' +
+                    ('ready_for_delivery' if phase == 'closing' else 'ready_for_validation') +
+                    '. Required acceptance is still pending. Bounded diagnostics:\n' + detail, True)
+
+    def closeout_fingerprint():
+        digest = hashlib.sha256()
+        for path in (repo / task, repo / 'tasks/queue.json', repo / 'tasks/README.md'):
+            try:
+                digest.update(path.read_bytes())
+            except FileNotFoundError:
+                digest.update(b'missing')
+        return digest.hexdigest()
+
     checked_identity = ''
     try:
         prior_plan = plan_for(repo, task)
@@ -574,43 +600,48 @@ def managed_execute(repo, folder, prompt, model, lock_fd, reasoning, journal, at
     while True:
         if result['task_file'] != task:
             raise RuntimeError('Agent reported a different task than the durable assignment.')
+        if result['status'] == 'no_work':
+            result = repair('This managed task remains assigned. An inspection-only no_work result does not satisfy its required checks; continue the task or report a specific blocker.', closeout_fingerprint())
+            continue
         if result['status'] == 'ready_for_validation':
             journal.set_phase(attempt_id, 'validating')
-            passed, detail = run_checks(repo, folder, journal, attempt_id, task, lock_fd)
-            if passed:
-                checked_identity = detail
+            outcome = run_checks(repo, folder, journal, attempt_id, task, lock_fd)
+            if outcome.kind == 'passed':
+                checked_identity = outcome.detail
                 journal.set_phase(attempt_id, 'closing')
-                result = turn('Runner local validation passed for candidate ' + detail +
+                result = turn('Runner local validation passed for candidate ' + outcome.detail +
                               '. Update the exact task completion evidence and queue, then return ready_for_delivery. '
                               'Only permitted closeout metadata may change; do not commit yet.', True)
             else:
-                if 'without runner command support' in detail:
-                    return dict(status='blocked', task_file=task, summary=detail, commit_sha='', local_checks_passed=False,
-                                checks=['Required local check pending'],
-                                next_action='Add and test the named check ID in scripts/runner_validation.py, then continue this task; no local acceptance is claimed.')
-                journal.set_phase(attempt_id, 'repairing')
-                journal.count_turn(attempt_id, repair=True)
-                result = turn('Runner local validation failed. Repair the same assigned task and return ready_for_validation. '
-                              'The required plan remains in the task declaration. Bounded diagnostics:\n' + detail, True)
+                result = repair(outcome.detail, outcome.candidate)
             continue
         if result['status'] == 'ready_for_delivery':
             if not checked_identity:
-                raise RuntimeError('Closeout requested without runner-owned code acceptance.')
-            plan = plan_for(repo, task)
-            if candidate_digest(repo, task, plan) != checked_identity:
-                journal.set_phase(attempt_id, 'repairing')
-                journal.count_turn(attempt_id, repair=True)
-                result = turn('Closeout changed validation inputs. Restore permitted metadata-only closeout or repair and return ready_for_validation.', True)
+                result = repair('Closeout requested without runner-owned code acceptance. Finish implementation and return ready_for_validation.', closeout_fingerprint())
+                continue
+            try:
+                plan = plan_for(repo, task)
+                current_identity = candidate_digest(repo, task, plan)
+            except (ValueError, FileNotFoundError) as error:
+                result = repair('Closeout has an invalid required validation plan: ' + str(error)[:1000], closeout_fingerprint())
                 checked_identity = ''
                 continue
-            if runner_queue.metadata(repo, task)['status'] != 'complete' or runner_queue.read_text(repo / 'tasks/README.md') != runner_queue.render(repo):
-                journal.set_phase(attempt_id, 'closing')
-                result = turn('Task status or generated queue is incomplete. Correct the completion metadata and return ready_for_delivery.', True)
+            if current_identity != checked_identity:
+                result = repair('Closeout changed validation inputs. Restore permitted metadata-only closeout or repair and return ready_for_validation.', current_identity)
+                checked_identity = ''
+                continue
+            try:
+                metadata_ready = (runner_queue.metadata(repo, task)['status'] == 'complete' and
+                                  runner_queue.read_text(repo / 'tasks/README.md') == runner_queue.render(repo))
+            except (ValueError, FileNotFoundError) as error:
+                result = repair('Task closeout metadata is invalid: ' + str(error)[:1000], closeout_fingerprint(), 'closing')
+                continue
+            if not metadata_ready:
+                result = repair('Task status or generated queue is incomplete. Correct the completion metadata.', closeout_fingerprint(), 'closing')
                 continue
             passed, detail = metadata_closeout(repo, folder)
             if not passed:
-                journal.set_phase(attempt_id, 'closing')
-                result = turn('Runner metadata closeout failed. Repair and return ready_for_delivery.\n' + detail, True)
+                result = repair('Runner metadata closeout failed.\n' + detail, closeout_fingerprint(), 'closing')
                 continue
             journal.set_phase(attempt_id, 'delivery')
             result = turn('Runner code and metadata checks passed. Commit only this task-owned candidate with the exact required subject, '
@@ -621,7 +652,7 @@ def managed_execute(repo, folder, prompt, model, lock_fd, reasoning, journal, at
             if not checked_identity or journal.attempt(attempt_id)['phase'] != 'delivery':
                 raise RuntimeError('Agent completion has no runner-owned validation and closeout receipt.')
             if candidate_digest(repo, task, plan_for(repo, task)) != checked_identity:
-                raise RuntimeError('Validation inputs changed after acceptance; completion is stale.')
+                raise RuntimeError('Validation inputs changed after acceptance; inspect possible publication before retrying.')
             verify_delivery(repo, result, branch, upstream, accepted=True)
         return result
 

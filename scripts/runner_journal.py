@@ -15,6 +15,14 @@ STOP_AFTER_TASK = 1
 STOP_NOW = 2
 
 
+class ValidationPlanConflict(ValueError):
+    """The task changed a bound validation requirement, rather than repairing it."""
+
+
+class ValidationChildActive(RuntimeError):
+    """A validation generation still owns a child process."""
+
+
 class Journal:
     def __init__(self, state):
         self.state = Path(state)
@@ -321,16 +329,19 @@ class Journal:
             failed_ids = {row['check_id'] for row in db.execute('''SELECT DISTINCT v.check_id FROM validation_checks v
                 JOIN attempts a ON a.id=v.attempt_id WHERE a.task=? AND v.status='failed' ''', (task_row['task'],))}
             if not failed_ids <= {item['id'] for item in checks}:
-                raise ValueError('Previously failed required checks remain required after repair or continuation.')
+                raise ValidationPlanConflict('Previously failed required checks remain required after repair or continuation.')
             existing = [dict(row) for row in db.execute('SELECT * FROM validation_checks WHERE attempt_id=? AND generation=(SELECT max(generation) FROM validation_checks WHERE attempt_id=?) ORDER BY ordinal', (ident, ident))]
             plan = [(item['id'], json.dumps(item['argv']), digest) for item in checks]
             if existing:
-                if [(row['check_id'], row['argv']) for row in existing] != [(item[0], item[1]) for item in plan]:
-                    raise ValueError('Bound required validation checks cannot be removed or changed during repair.')
+                if [row['check_id'] for row in existing] != [item[0] for item in plan]:
+                    raise ValidationPlanConflict('Bound required validation checks cannot be removed or reordered during repair.')
+                for row, item in zip(existing, plan):
+                    if row['argv'] != item[1] and not (row['argv'] == '[]' and row['status'] == 'pending' and item[1] != '[]'):
+                        raise ValidationPlanConflict('A bound validation command cannot change during repair.')
                 if [(row['check_id'], row['argv'], row['input_digest']) for row in existing] == plan:
                     return existing
-                if any(row['status'] == 'running' for row in existing):
-                    raise ValueError('Live validation must settle before a new candidate.')
+                if db.execute("SELECT 1 FROM validation_checks WHERE attempt_id=? AND status='running' LIMIT 1", (ident,)).fetchone():
+                    raise ValidationChildActive('Live validation must settle before a new candidate.')
             generation = existing[0]['generation'] + 1 if existing else 1
             for ordinal, (check_id, argv, identity) in enumerate(plan):
                 db.execute('INSERT INTO validation_checks(attempt_id,generation,check_id,ordinal,argv,input_digest) VALUES(?,?,?,?,?,?)',

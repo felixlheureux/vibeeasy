@@ -26,6 +26,8 @@ def main():
         raise ValueError('Bound validation check changed before launch.')
     start = time.time()
     start_identity = candidate_digest(repo, task, plan)
+    if start_identity != identity:
+        raise ValueError('Validation candidate changed before child launch; no command executed.')
     before = {p.name for p in (repo / '.turbo/runs').glob('*.json')} if check_id in TURBO_CHECKS else set()
     artifact_id = generation + '-' + check_id
     log_name = 'validation-' + artifact_id + '.log'

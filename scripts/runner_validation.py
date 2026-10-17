@@ -1,5 +1,6 @@
 """Runner-owned local check plans and receipts. No model-authored shell commands."""
 import hashlib
+import importlib
 import json
 import os
 from pathlib import Path
@@ -10,8 +11,9 @@ import subprocess
 import sys
 import time
 from contextlib import contextmanager
+from dataclasses import dataclass
 
-from runner_journal import process_identity
+from runner_journal import ValidationPlanConflict, process_identity
 
 PLAN_MARKER = '```runner-validation\n'
 MAX_LOG_EXCERPT = 4096
@@ -46,6 +48,23 @@ CHECKS = {
                         '-t', 'starts the actual image semantic role'],
 }
 TURBO_CHECKS = {'complete', 'cohort-typecheck', 'cohort-test', 'cohort-typecheck-force', 'cohort-test-force'}
+
+
+@dataclass(frozen=True)
+class ValidationOutcome:
+    kind: str  # passed or repair
+    detail: str
+    candidate: str = ''
+
+
+def setup_digest(repo, task):
+    digest = hashlib.sha256()
+    for path in (repo / task, Path(__file__)):
+        try:
+            digest.update(path.read_bytes())
+        except FileNotFoundError:
+            digest.update(b'missing')
+    return digest.hexdigest()
 
 
 @contextmanager
@@ -232,9 +251,28 @@ def reconcile_previous(journal, task):
 
 
 def run_checks(repo, folder, journal, attempt_id, task, lock_fd=None):
-    plan = plan_for(repo, task)
-    identity = candidate_digest(repo, task, plan)
-    receipts = journal.bind_validation(attempt_id, plan, identity)
+    # Reload fixed registrations only if their owning source changed since import.
+    # This includes changes to an existing command, which the journal must reject.
+    try:
+        if hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != REGISTRY_SOURCE_DIGEST:
+            importlib.reload(sys.modules[__name__])
+    except (OSError, ImportError, SyntaxError) as error:
+        return ValidationOutcome('repair', 'Repair the fixed validation registry before checks can run: ' + str(error)[:1000], setup_digest(repo, task))
+    try:
+        plan = plan_for(repo, task)
+    except (ValueError, FileNotFoundError) as error:
+        return ValidationOutcome('repair', 'Repair the required validation declaration: ' + str(error)[:1000], setup_digest(repo, task))
+    try:
+        identity = candidate_digest(repo, task, plan)
+    except (OSError, subprocess.SubprocessError) as error:
+        return ValidationOutcome('repair', 'Validation candidate setup failed before checks: ' + type(error).__name__ + ': ' + str(error)[:1000], setup_digest(repo, task))
+    try:
+        receipts = journal.bind_validation(attempt_id, plan, identity)
+    except ValidationPlanConflict as error:
+        return ValidationOutcome('repair', str(error), identity)
+    missing = [item['id'] for item in plan if not item['argv']]
+    if missing:
+        return ValidationOutcome('repair', 'Register fixed runner commands and result counting for required checks: ' + ', '.join(missing), identity)
     for item in receipts:
         if item['status'] in {'passed', 'reused'}:
             continue
@@ -244,12 +282,10 @@ def run_checks(repo, folder, journal, attempt_id, task, lock_fd=None):
             settled = settle_terminal(journal, attempt_id, item, folder)
             if settled.get('status') == 'passed':
                 continue
-            return False, item['check_id'] + (' failed in its recovered terminal receipt.' if settled else ' lost its terminal receipt; no success inferred.')
+            return ValidationOutcome('repair', item['check_id'] + (' failed in its recovered terminal receipt.' if settled else ' lost its terminal receipt; no success inferred.'), identity)
         if item['status'] != 'pending':
-            return False, item['check_id'] + ' needs repair before validation resumes.'
+            return ValidationOutcome('repair', item['check_id'] + ' needs repair before validation resumes.', identity)
         check_id = item['check_id']
-        if not json.loads(item['argv']):
-            return False, check_id + ' is a required check without runner command support; it remains pending.'
         log_name = 'validation-' + str(item['generation']) + '-' + check_id + '.log'
         log = folder / log_name
         child_log = folder / ('validation-' + str(item['generation']) + '-' + check_id + '-child.log')
@@ -283,8 +319,12 @@ def run_checks(repo, folder, journal, attempt_id, task, lock_fd=None):
                        if row['check_id'] == check_id and row['generation'] == item['generation'])
         record = settle_terminal(journal, attempt_id, current, folder)
         if not record:
-            return False, f'{check_id}: child exited {code} without a valid terminal receipt; no success inferred; private diagnostics {child_log}'
+            return ValidationOutcome('repair', f'{check_id}: child exited {code} without a valid terminal receipt; no success inferred; private diagnostics {child_log}', identity)
         if record['status'] != 'passed' or code != 0:
-            reason = 'candidate changed during validation' if record['end_digest'] != identity else 'no cases discovered' if not record['cases'] and code == 0 else 'command failed'
-            return False, f'{check_id}: {reason}; exit {code}; {record["cases"]} discovered; command {json.loads(item["argv"])}; private log {log}'
-    return True, identity
+            reason = ('candidate changed during validation' if record['end_digest'] != identity
+                      else 'no cases discovered' if not record['cases'] and record['exit_code'] == 0 else 'command failed')
+            return ValidationOutcome('repair', f'{check_id}: {reason}; exit {code}; {record["cases"]} discovered; command {json.loads(item["argv"])}; private log {log}', identity)
+    return ValidationOutcome('passed', identity, identity)
+
+
+REGISTRY_SOURCE_DIGEST = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()

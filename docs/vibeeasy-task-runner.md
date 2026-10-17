@@ -121,9 +121,11 @@ containment. Instruction runs retain their direct agent-check/report path.
 
 ## Runner-owned local validation
 
-[537](../tasks/537-runner-owned-validation-lifecycle.md) makes validation an internal phase of the existing task attempt. The coding turn returns `ready_for_validation`; the runner resolves the task's `runner-validation` JSON declaration to fixed argv, executes each required local check once for a stable input digest, records actual exit and discovered work, and resumes the same Codex thread for repair or metadata closeout. The default `complete` ID runs `corepack pnpm check --summarize`, traversing the full graph while reusing only qualified local successful nodes. The explicit `--force` form remains the fresh audit. `runner` and `queue` run the two Python suites; `dashboard` and `dashboard-browser` run the pinned dashboard pytest suites. `lane-test`, `cohort-typecheck`, `cohort-typecheck-force`, `cohort-test` and `cohort-test-force` are the narrow IDs for 538. `semantic-native` runs the real image semantic-role case with a required nonzero Vitest count. `native-inputs` runs the full real image native I/O fixture with a required nonzero Vitest count. `native-builds` and `native-migrations` run their respective rebuilt-image Vitest suites with required nonzero counts. A documentation task may use `docs-only` alone when it changes only Markdown or the queue manifest. Any missing/unknown required ID is incomplete until its command and assertion are added to the runner. The agent's check boolean cannot complete a managed task.
+[537](../tasks/537-runner-owned-validation-lifecycle.md) makes validation an internal phase of the existing task attempt. The coding turn returns `ready_for_validation`; the runner resolves the task's `runner-validation` JSON declaration to fixed argv, checks the entire plan for missing registrations before launching any command, then executes each required local check for a stable input digest. A missing registration, failed command, zero discovered work or invalid task plan returns to repair in the same assigned task and Codex conversation. After repair the supervisor refreshes its fixed registry at the validation boundary; newly registered commands bind in a new journal generation while old unresolved receipts remain inspectable. A changed bound command, dropped/reordered requirement or live child cannot be rebound. An unchanged failed repair stops instead of looping. Terminal run failures require inspection before continuation.
 
-The digest includes tracked/untracked inputs, task contract outside its completion record, toolchain versions, plan and selected nonsecret environment. Only status/checkboxes, the task completion record and queue files are closeout metadata. The runner rejects source/config/fixture drift or writes during validation. It records check identity, timings, PID/start identity, exit/signal, case or Turbo task count and private log/report paths in SQLite. Each owned validation child atomically writes a terminal receipt, so a new supervisor can inspect a settled result after a crash. A prior passed receipt for the identical candidate can resume closeout, and a delivery-phase receipt can finish interrupted publication without repeating checks or creating an empty commit. A stale or missing child result stays interrupted; the OS lock remains inherited by a live validation child. The dashboard can stop that exact orphaned child, then continue without SSH. It exposes phase, counts and private receipts while preserving Stop/Continue/Resume and instructions. Cloud restrictions and actual permission boundaries remain unchanged.
+The default `complete` ID runs `corepack pnpm check --summarize`, traversing the full graph while reusing only qualified local successful nodes. The explicit `--force` form remains the fresh audit. `runner` and `queue` run the two Python suites; `dashboard` and `dashboard-browser` run the pinned dashboard pytest suites. `lane-test`, `cohort-typecheck`, `cohort-typecheck-force`, `cohort-test` and `cohort-test-force` are the narrow IDs for 538. `semantic-native` runs the real image semantic-role case with a required nonzero Vitest count. `native-inputs` runs the full real image native I/O fixture; `native-builds` and `native-migrations` run their respective rebuilt-image Vitest suites. Each requires a nonzero case count. A documentation task may use `docs-only` alone when it changes only Markdown or the queue manifest. Any missing/unknown required ID remains incomplete until its fixed command and result counting are added to the runner. The agent's check boolean cannot complete a managed task.
+
+The digest includes tracked/untracked inputs, task contract outside its completion record, toolchain versions, plan and selected nonsecret environment. Only status/checkboxes, the task completion record and queue files are closeout metadata. The child receives the supervisor's bound fixed plan and verifies the candidate before launching its command; source/config/fixture drift before or during validation cannot pass. It records check identity, timings, PID/start identity, exit/signal, case or Turbo task count and private log/report paths in SQLite. Each owned validation child atomically writes a terminal receipt, so a new supervisor can inspect a settled result after a crash. A prior passed receipt for the identical candidate can resume closeout, and a delivery-phase receipt can finish interrupted publication without repeating checks or creating an empty commit. A stale or missing child result stays interrupted; the OS lock remains inherited by a live validation child. The dashboard can stop that exact orphaned child, then continue without SSH. It exposes phase, counts and private receipts while preserving Stop/Continue/Resume and instructions. Cloud restrictions and actual permission boundaries remain unchanged.
 
 ## Operator-directed recovery and new work
 
@@ -371,8 +373,10 @@ git status --short --branch
 docker ps
 ```
 
-A failed run stops rather than retrying automatically. Rerunning requests inspection
-and continuation, not blind replay of the previous commands. Completion still
+A terminal failed run stops rather than retrying automatically. Repairable local
+validation failures stay in the assigned attempt and resume its conversation;
+an interrupted or terminal run requires inspection and continuation, not blind
+replay of previous commands. Completion still
 requires passed checks, a clean checkout and verified remote publication. An
 already-created completion commit can finish publication without an empty commit.
 Real ownership conflicts or required cloud work still stop the queue honestly.
@@ -402,10 +406,10 @@ python3 -B scripts/test-vibeeasy-run.py
 python3 -B scripts/test-runner-queue.py
 ```
 
-The six retained runner regressions cover dirty-start preservation, clean completion, publication
-of an existing commit, failed checks/wrong commits, and a real child retaining the
-OS lock after its supervisor dies, and recorded/legacy display settings. The child
-is a fake CLI; no model/API is called.
+The runner regressions cover dirty-start preservation, verified delivery, failed
+and stale checks, registry repair through real local subprocesses and a bare Git
+remote, and a real child retaining the OS lock after supervisor loss. Agent turns
+use a controlled fake; no model/API is called.
 The queue/journal suite additionally covers order, dependency/metadata ambiguity,
 holds, continuation, durable instruction snapshots and concurrent admission.
 These tests are explicit Python commands, separate from `pnpm check`. They do not
