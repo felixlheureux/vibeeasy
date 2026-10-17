@@ -118,6 +118,12 @@ and pushes. The runner separately checks that the checkout is clean, the
 branch/upstream stayed unchanged and the remote contains the reported completion
 commit. Required-check results are reported by the agent.
 
+## Planned runner-owned validation
+
+[537](../tasks/537-runner-owned-validation-lifecycle.md) will make validation an internal phase of the existing task attempt: the coding turn yields, the runner executes the agreed local plan and records actual exits/reports, then the same task resumes for repair or metadata closeout. The dashboard will project that state and retain Stop/Continue/instructions across phase boundaries. This is planned; current required-check results are still agent reports.
+
+Apply the [current cadence and closeout policy](testing.md#validation-cadence-and-closeout) now: complete formatting before the final gate, reuse the same live run, and do only applicable metadata checks after an unchanged-code pass. A failed test is routine repair work; interruption or failed validation must retain dashboard recovery rather than require SSH/manual lock deletion. Existing cloud restrictions and actual permission boundaries remain unchanged.
+
 ## Operator-directed recovery and new work
 
 A blocked task stops automatic queue advancement, not all agent execution.

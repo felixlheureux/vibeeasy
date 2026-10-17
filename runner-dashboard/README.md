@@ -4,6 +4,12 @@ A small private control room for the existing [task runner](../docs/vibeeasy-tas
 Use it from your phone or Mac while connected to Tailscale. It runs on the dedicated
 Ubuntu VM as your normal user and reads the actual checkout and existing private logs.
 
+## Planned validation progress
+
+[Task 537](../tasks/537-runner-owned-validation-lifecycle.md) owns validation as a phase of the current run, with actual command results, automatic repair/closeout handoff and progress projected from the existing journal. The planned UI distinguishes running checks, failed checks, repair, interrupted work and delivery; existing Stop/Continue/Resume/instruction controls remain available. No separate validation service or SSH recovery flow is introduced.
+
+This is planned behavior, not evidence that current test reports are independently verified. Use the [current validation cadence](../docs/testing.md#validation-cadence-and-closeout) now to avoid repeating a full gate for no-op formatting or verified completion-metadata edits.
+
 ## Install on codex-vm
 
 First finish or stop your current CLI run. Update this checkout only while no agent

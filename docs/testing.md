@@ -79,6 +79,35 @@ Before expensive runs, record new evidence, scope, why a cheaper check is insuff
 
 # Local development
 
+## Validation cadence and closeout
+
+This section owns local validation timing and evidence reuse. Tasks name required behavior and extra proof; they link here rather than copying a full-gate ritual.
+
+1. Finish intended source changes, formatter/autofix writes, generated-source updates, design review and debug cleanup. Restrict formatting to owned changed files; preserve unrelated work.
+2. Run the cheapest relevant behavioral, contract and compiler checks while iterating. Inspect exact selectors and all coupled assertions together. A failed broad gate returns to focused repair; it is not a reason to rerun every suite after each hypothesis.
+3. Run the required complete gate on stable validation inputs. **Current default remains `corepack pnpm check --force --summarize`.** Preserve extra task-owned native/runner proof and existing external acceptance. Do not change source while its final gate runs, or report a mixed candidate as verified.
+4. After success, record evidence, mark eligible completion and regenerate the queue. Check the closeout diff and run `corepack pnpm docs:check`, `python3 -B scripts/runner_queue.py --check`, `git diff --check` and applicable read-only formatting/metadata checks. When validation inputs are unchanged, retain the successful code result and proceed to commit/push.
+
+The final committed tree may contain later completion evidence without requiring a self-referential second full run. Record the validated code candidate and the subsequent closeout diff. Git HEAD alone is not the input identity: source, assertions, imported and non-import fixtures, generators, schemas/config, lockfile/toolchain, command and relevant environment all matter.
+
+| Change after a passing gate | Required response |
+| --- | --- |
+| Formatter invocation changes no bytes | Retain the result; no repeated gate. |
+| Only truthful task evidence/AC status, parent completion ledger, queue removal/generated view | Verify the code/test/config inputs are unchanged; run the applicable docs/queue/format checks. Do not repeat the full runtime gate merely for these records. |
+| Source, test assertion, fixture, generated input, executable instructions or configuration changes | Invalidate affected proof and its dependents. Until input coverage/reuse is qualified, satisfy the existing complete-gate obligation on the corrected stable candidate. |
+| Toolchain/dependency/shared test infrastructure changes | Broad validation under the assigned contract; exact scope must be evidenced. |
+| Unknown change, incomplete/canceled result or unclassified file read | No success reuse assumption; inspect the owning boundary and use conservative validation. |
+
+“Formatting only” is not a waiver for changed bytes. Put formatting before acceptance; use read-only checks afterward. Do not blanket-ignore Markdown: MCP instructions, fixture text, task requirements or generated configuration consumed by checks remain inputs. Changing acceptance itself is not completion bookkeeping.
+
+Do not start a second heavyweight gate while the same owned run is live. Resume its evidence and actual result. Keep progress in the existing runner/dashboard; model updates should communicate a finding, failure or decision rather than repeatedly interpreting quiet output. Existing resource caps, isolation, negative/race assertions and required proof remain unchanged.
+
+### Planned implementation and adoption
+
+[536](../tasks/536-early-local-validation-and-closeout.md) owns early cheap checks and single execution in the existing graph. [537](../tasks/537-runner-owned-validation-lifecycle.md) owns actual runner validation/repair/closeout results and dashboard projection. [538](../tasks/538-qualified-local-validation-reuse.md) owns a small proven local-cache expansion and any resulting default acceptance-command change. These mechanisms are planned; the current runner still accepts agent-reported check results and the current cache only qualifies the Contracts typecheck.
+
+This cadence/metadata clarification applies now without resizing or interrupting admitted work; [the manifest](../tasks/queue.json) alone owns order. Completed records, specifically fresh/cold assertions, native/provider/cloud owners and human holds are unchanged. No nightly job, CI trigger, deployment or cloud-test move is implied.
+
 ## Deployment observation proof
 
 Deployment observation integration uses isolated real PostgreSQL and the actual

@@ -25,12 +25,13 @@ Each row owns a different kind of information. Read and update the owner wheneve
 | [agent-interface.md](agent-interface.md) | MCP/REST tool names, discovery, schemas, descriptions/results, retry/consequence/trust semantics, editing and AX evaluation |
 | [configuration.md](configuration.md) | Every meaningful timeout, TTL, retry interval, size/count/concurrency limit, quota, hostname, environment variable and operational constant |
 | [debugging.md](debugging.md) | Failure evidence, hypotheses, costly-run checkpoints, focused diagnosis and debug cleanup |
-| [testing.md](testing.md) | Test placement/discovery, runners, fixtures, mocks, bounds, secrets/network policy, provider/browser/host proof, CI and flake policy |
+| [testing.md](testing.md) | Test placement/discovery, validation cadence and metadata closeout, runners, fixtures, mocks, bounds, secrets/network policy, provider/browser/host proof, CI and flake policy |
 | [external-dependency-research.md](external-dependency-research.md) | Material provider/protocol/library assumptions, exact pins and official evidence |
 | [resource-naming.md](resource-naming.md) | Naming/provisioning/reconciliation/deletion of provider, DNS, environment and test resources |
 | [platform-infrastructure.md](platform-infrastructure.md) | Long-lived infrastructure, OpenTofu/runtime ownership and deployed bindings |
 | [local-development.md](local-development.md) | Setup, commands, database/Worker profiles, ports, local config, readiness, builds and deployment procedures |
 | [Runner dashboard](../runner-dashboard/README.md) | Private VM web controls, Tailscale access, operator instructions, run lifecycle and dashboard validation |
+| [vibeeasy-task-runner.md](vibeeasy-task-runner.md) | Local task/session ownership, command execution, recovery, validation/delivery boundaries and runner setup |
 | [doppler-bootstrap.md](doppler-bootstrap.md) | Manual Doppler configuration and bootstrap prerequisites |
 | [beta-defect-runbook.md](beta-defect-runbook.md) | Sentry alerts, delivery proof and private issue-to-source triage |
 | [app-standard.md](app-standard.md) | Generated application/starter dependencies, directory shape, runtime bindings, scripts and supported conventions |

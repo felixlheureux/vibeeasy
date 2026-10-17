@@ -18,7 +18,28 @@
       "tasks": []
     },
     {
-      "title": "4. Reliable workspaces and durable source \u2014 resume after checked tooling",
+      "title": "4. Local validation workflow \u2014 after completed Website validation",
+      "context": "Improve the coding loop without losing required coverage. 536 moves inexpensive failures before costly suites; 537 gives the existing runner ownership of validation, repair handoff and dashboard progress; 538 qualifies limited local reuse. [Testing](../docs/testing.md#validation-cadence-and-closeout) owns cadence and metadata closeout. Preserve current resource caps, native/provider/cloud proof owners and all holds; no new service, CI trigger or deployment. Completed 323/337 evidence remains historical and is not reopened.",
+      "tasks": [
+        {
+          "file": "tasks/536-early-local-validation-and-closeout.md",
+          "summary": "Find cheap contract/type failures first; stop metadata-only full reruns.",
+          "hold": null
+        },
+        {
+          "file": "tasks/537-runner-owned-validation-lifecycle.md",
+          "summary": "Run validation once under the runner; automate repair/closeout and dashboard recovery.",
+          "hold": null
+        },
+        {
+          "file": "tasks/538-qualified-local-validation-reuse.md",
+          "summary": "Reuse only qualified unchanged checks while preserving complete acceptance.",
+          "hold": null
+        }
+      ]
+    },
+    {
+      "title": "5. Reliable workspaces and durable source \u2014 resume after local validation",
       "context": "Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.",
       "tasks": [
         {
@@ -154,7 +175,7 @@
       ]
     },
     {
-      "title": "5. Shared backend simplification \u2014 after 504",
+      "title": "6. Shared backend simplification \u2014 after 504",
       "context": "Reuse accepted diagnostics and source/runtime ownership. Keep domain authorization, privacy, retry and external-effect policy at their existing owners; share only equivalent mechanics. 525 retains acceptance of this later backend candidate; local test performance is independent of that hosted gate.",
       "tasks": [
         {
@@ -185,7 +206,7 @@
       ]
     },
     {
-      "title": "6. Native browser acceptance \u2014 after backend acceptance 525",
+      "title": "7. Native browser acceptance \u2014 after backend acceptance 525",
       "context": "[428](428-container-browser-verification-plan.md) retains native tooling/image/auth implementation evidence. [505](505-hosted-preview-removal-plan.md) supersedes the human-preview portion of 435/434; completed evidence is not retroactively changed.\n\n\nHosted-preview code is removed by 506\u2013512 and 513 retired the exact development preview resources; its retained-product acceptance remains suspended. Agents verify locally through optional container Playwright/Chromium; humans review confirmed Live releases. A run shared with 513/470/490/504 is usable only for an identical candidate and exact assertion; none substitutes for 434's separate host evidence. Do not restart admitted operations or repeat settled cleanup because the queue moved.",
       "tasks": [
         {
@@ -196,7 +217,7 @@
       ]
     },
     {
-      "title": "7. Cloud E2E performance \u2014 immediately after 434",
+      "title": "8. Cloud E2E performance \u2014 immediately after 434",
       "context": "Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. Start 339 when 434 is accepted; execute 341\u2013344 in order, then 345. Local performance acceptance 337 does not satisfy the separate hosted proof in 345.",
       "tasks": [
         {

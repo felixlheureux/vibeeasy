@@ -96,10 +96,13 @@ For a clean replacement, disabled code, aliases/fallback readers or obsolete fea
 | --- | --- | --- |
 | Focused behavior | {{TASK_NONEMPTY_SELECTOR_AND_ASSERTIONS}} | During implementation; AC mapping |
 | Affected boundaries | {{TASK_PACKAGE_TYPES_ARCHITECTURE_DOC_CHECKS}} | After coupled changes |
-| Final deterministic | {{TASK_FINAL_GATE_OR_PREASSIGNED_JUSTIFIED_EXEMPTION}} | Final clean candidate |
+| Final deterministic | {{TASK_FINAL_GATE_OR_PREASSIGNED_JUSTIFIED_EXEMPTION}} | Stable validation inputs after formatting, fixes and cleanup |
+| Metadata closeout | docs:check, queue --check, diff/affected formatting checks under the shared policy | After evidence/status/queue edits; retain valid code proof |
 | External acceptance | {{TASK_EXACT_REQUIRED_SUITE_OR_PREASSIGNED_OWNER_OR_NOT_APPLICABLE}} | Exact candidate/image/config |
 
-Default final deterministic acceptance for executable code changes is root corepack pnpm check. A narrower gate must be assigned and justified before implementation; the implementer cannot waive a failing/unavailable gate. Verify actual scripts, runner discovery and nonzero selected cases. A proposed test path is not evidence.
+Default final deterministic acceptance for executable code changes follows [testing's current complete-gate policy](../docs/testing.md#validation-cadence-and-closeout), currently root `corepack pnpm check --force --summarize`. A narrower gate must be assigned and justified before implementation; the implementer cannot waive a failing/unavailable gate. Verify actual scripts, runner discovery and nonzero selected cases. A proposed test path is not evidence.
+
+Finish formatter/autofix/generated-source writes before the final gate. Keep its validation inputs stable while it runs. After success, record completion evidence and queue state, then run applicable metadata checks. Do not rerun the full gate for a no-op formatter or verified evidence-only closeout; actual source/config/fixture changes follow the shared invalidation policy.
 
 Use [debugging.md](../docs/debugging.md): preserve first failure/serving revision, test a falsifiable hypothesis, run the smallest relevant regression, then required final gates. Do not repeat full suites after every edit, raise unexplained timeouts, add blind retries or weaken assertions. Remove owned debug residues and recheck affected behavior.
 
@@ -121,6 +124,7 @@ Keep evidence concise and reproducible, not a transcript. Fill this during execu
 - Design review: actual caller/owner and runtime/compiler map; changed validation, failure and cleanup branches; removed duplication; concrete proof and resolved deviations.
 - Research: exact pin / official source / consequence, or why inapplicable.
 - Verification: command / discovered cases / candidate / result; separate named external obligations.
+- Closeout: validation inputs unchanged or exact invalidation reason; metadata checks; reason for any additional full run.
 - Removal and docs: deleted owners, retained assertions, updated contracts.
 - Open questions: none at completion; otherwise exact blocker and resolution owner.
 - Debug residues: removed / intentionally retained with reason / unresolved with safe next action.

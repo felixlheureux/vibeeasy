@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [472](472-source-revision-format-and-policy.md).**
+**Next: [536](536-early-local-validation-and-closeout.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -18,7 +18,17 @@ Completed local test-performance track: [323](323-test-performance-without-cover
 
 [514](514-backend-simplification-plan.md#checked-tooling-and-design-drift-correction) records the inspected gap and bounded ownership map. Establish extension-independent checks, then migrate each image-owned runtime group to checked TypeScript with direct Node execution, retained failure/ownership proof and deletion of old sources/declaration mirrors. No runtime compiler, generic framework, deployment or moved cloud acceptance. Preserve the accepted local test-performance graph and use focused iteration plus one fresh final gate.
 
-## 4. Reliable workspaces and durable source — resume after checked tooling
+## 4. Local validation workflow — after completed Website validation
+
+Improve the coding loop without losing required coverage. 536 moves inexpensive failures before costly suites; 537 gives the existing runner ownership of validation, repair handoff and dashboard progress; 538 qualifies limited local reuse. [Testing](../docs/testing.md#validation-cadence-and-closeout) owns cadence and metadata closeout. Preserve current resource caps, native/provider/cloud proof owners and all holds; no new service, CI trigger or deployment. Completed 323/337 evidence remains historical and is not reopened.
+
+| Task | Outcome | Human hold |
+| --- | --- | --- |
+| [536](536-early-local-validation-and-closeout.md) | Find cheap contract/type failures first; stop metadata-only full reruns. | — |
+| [537](537-runner-owned-validation-lifecycle.md) | Run validation once under the runner; automate repair/closeout and dashboard recovery. | — |
+| [538](538-qualified-local-validation-reuse.md) | Reuse only qualified unchanged checks while preserving complete acceptance. | — |
+
+## 5. Reliable workspaces and durable source — resume after local validation
 
 Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.
 
@@ -51,7 +61,7 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 | [490](490-source-autosave-hosted-acceptance.md) | Fresh durability and exact-source release acceptance | — |
 | [504](504-workspace-reliability-hosted-acceptance.md) | Continued development after execution/runtime failures | — |
 
-## 5. Shared backend simplification — after 504
+## 6. Shared backend simplification — after 504
 
 Reuse accepted diagnostics and source/runtime ownership. Keep domain authorization, privacy, retry and external-effect policy at their existing owners; share only equivalent mechanics. 525 retains acceptance of this later backend candidate; local test performance is independent of that hosted gate.
 
@@ -63,7 +73,7 @@ Reuse accepted diagnostics and source/runtime ownership. Keep domain authorizati
 | [524](524-project-resource-ownership-inventory.md) | Read-only resource/reference inventory for future deletion | — |
 | [525](525-backend-simplification-acceptance.md) | Final integrated backend acceptance | — |
 
-## 6. Native browser acceptance — after backend acceptance 525
+## 7. Native browser acceptance — after backend acceptance 525
 
 [428](428-container-browser-verification-plan.md) retains native tooling/image/auth implementation evidence. [505](505-hosted-preview-removal-plan.md) supersedes the human-preview portion of 435/434; completed evidence is not retroactively changed.
 
@@ -74,7 +84,7 @@ Hosted-preview code is removed by 506–512 and 513 retired the exact developmen
 | --- | --- | --- |
 | [434](434-container-browser-hosted-acceptance.md) | Finish remaining native browser/App/Basic and named-host image acceptance. Preserve failed evidence and the recorded human deferral of its assistant-host check. | — |
 
-## 7. Cloud E2E performance — immediately after 434
+## 8. Cloud E2E performance — immediately after 434
 
 Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. Start 339 when 434 is accepted; execute 341–344 in order, then 345. Local performance acceptance 337 does not satisfy the separate hosted proof in 345.
 
