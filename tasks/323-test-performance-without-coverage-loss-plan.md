@@ -3,7 +3,7 @@
 **Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
 
 **Type:** Parent Plan / Engineering Productivity + Acceptance — execute children, not this file.
-**Status:** Planned local performance children; execution order is owned only by [queue.json](queue.json). Preserve already-admitted work.
+**Status:** Complete for the local test-performance track. The [queue](queue.json) owns subsequent work and human holds.
 **Priority:** P0 local/deterministic performance so subsequent implementation benefits from a faster reliable loop.
 **Baseline prerequisite:** [498](498-independent-workspace-observations.md) completed. Tasks 490/504/525 and cloud performance 339–345 are not prerequisites for this local work. Their existing acceptance scope, holds and relative queue order remain unchanged. [queue.json](queue.json) is authoritative; [README.md](README.md) is generated.
 **Original audit baseline:** `e636888079a775d8f020659ca69d287fc3329ef3` (historical). **Source review:** main `d0cdfa64dc6eee1ed99244741c706123687dddea`, 2026-10-13. The latest source review below supersedes the old placement and applicability assumptions. Task 324 measures the actual completed-498 candidate; this planning review ran no benchmarks and certifies no test as redundant.
@@ -146,22 +146,22 @@ Capture an unexpected failure unchanged; distinguish product defect, fixture def
 
 Close the parent only when the children are resolved, Task 337 has a complete preservation ledger and fresh full-gate evidence, and measured improvements are reported honestly. Product releases and unrelated feature approvals are not part of this closeout.
 
-## Parent completion report
+## Parent completion report — 2026-10-16
 
-```text
-Baseline commit/environment and sample evidence:
-Children implemented or deliberately retained, with reasons:
-Assertion/path preservation map:
-Full task/test inventory reconciliation:
-Fresh full-gate result and cache-bypass proof:
-Before/after timings and variability by command:
-Actual bundle/CLI/scanner/scenario counts:
-Isolation, failure detection and owned cleanup:
-Numeric coverage support and comparison or explicit limitation:
-Native/provider/hosted evidence boundaries:
-CI trigger and private-cache policy:
-Remaining independently scoped follow-ups:
-```
+The accepted completed-498 baseline is `6921350c` on the Ubuntu VM with Node 24.21.0, pnpm 12.5.1, Turbo 2.11.7, Vitest 4.1.11 and local Docker. [324](324-test-performance-baseline-and-proof-inventory.md) records its one 501.16-second uncached full run, 222 Vitest files/2,345 cases, and the [per-file inventory](test-performance-baseline-owner-inventory.md). [337](337-test-performance-and-coverage-preservation-acceptance.md#completed-local-acceptance--2026-10-16) contains the complete old-obligation → final-owner and negative-sensitivity ledger, all measured samples and final cleanup. The intervening `8406feef` checked-tooling plan is independent of the performance implementation.
+
+| Child and delivered commit | Accepted outcome |
+| --- | --- |
+| 324 `0da197a7`; 325 `d9b743a1`; 326 `0900fb34`; 327 `57841509` | Real baseline; immutable Workflow source built once per file; one AX corpus execution; controlled static positives with one real checkout scan per CLI. |
+| 328 `0f32b977`; 329 `cbce168b`; 330 `5bfe718a`; 331 `b7a913a7` | Pure instruction union plus one modern discovery and separate legacy SSE; equivalent safe Workflow retry merged; all 16 Project titles independently selectable; focused leaves and complete graph reconciled. |
+| 332 `3a175b85`; 333 `03e02760`; 334 `e5db19de`; 335 `646305f6`; 336 `39b3dacb` | One local-only Contracts typecheck cache; legitimate per-case Notes sessions and batched cleanup; Wrangler candidate deliberately unchanged because no redundant retained launch; 45 → 18 measured migration SQL calls; optional outer-two override only for five pure typechecks, with global outer-one policy retained. |
+| 337 (this acceptance's delivery commit is reported with remote verification, not embedded in its own source) | Fresh full inventory, path/failure review, cache perturbation and bounded probes accepted. |
+
+The actual final dry graph is 39 nodes/32 executable tasks. Case arithmetic from 324 to the final **223 Vitest files/2,339 cases** is −7 AX, −1 net instruction consolidation, −1 equivalent Workflow case, +2 lane guards and +1 Notes failure case, with one added pure instruction test file and no lost baseline file. Website's two Node tests and the fixed-port Vite/D1 restart also passed. The final `corepack pnpm check --force --summarize` completed **32/32 tasks, zero cached, 492.80 seconds wall**, summary `.turbo/runs/3KnlOQ3PrD4xUvMsXkUacCF6ShV.json`; it visibly bypassed Contracts and ran the nested Vite/D1/static tail. A focused warm Contracts cache hit took 0.33 seconds, while a checked source perturbation missed and failed TypeScript; byte restoration returned a hit, and `--force` executed. The `tests/` perturbation also missed but the package `tsconfig` does not typecheck that directory; its separate uncached test lane remains the assertion owner. This corrects the overbroad test-typecheck description in 332 without changing the accepted cache boundary.
+
+Performance is scoped to what was measured: three equal-work paired samples in 336 support the optional five-package outer-two typecheck command (medians 9.628 versus 5.751 seconds, with higher sampled RSS). Three current AX samples had a 2.76-second median but a different case inventory from 324's 2.80-second median. The 324/337 full runs are one sample each with changed test inventory, so neither a stable full-gate percentage nor isolated causal saving is claimed. Workflow compilation 29 → 2, AX scenario executions 31 → 24, migration SQL calls 45 → 18 and Notes signup/cleanup invocation reductions are structural counts, not extrapolated minutes. The retained CLI snapshot fixture still has 15 launches; the Vite/D1 journey keeps its necessary two. Task 337 also records three selected Workflow setup/body/cleanup samples and a malformed CLI result probe.
+
+No installed numerical statement/branch/function/line coverage provider or threshold existed at either denominator. The path/parameter/negative ledger and real PostgreSQL/Workerd/CLI execution therefore bound the preservation claim; no numeric or native/hosted coverage percentage is asserted. Temporary probes were restored, no owned test process/PostgreSQL container/port-5173 listener remained, and the three preexisting native/proxy containers were preserved. CI stays manual `workflow_dispatch`; the local-only Turbo cache has no remote access, and no production security, retained artifact, SQL migration or provider policy was changed. Native, provider, cloud, hosted and CI acceptance retain their separate queue owners and are **not** certified by this local track. There is no remaining local-performance follow-up required for this parent. **Open questions: none.**
 
 ## Authentication scope reconciliation — 2026-10-08
 

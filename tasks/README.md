@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [337](337-test-performance-and-coverage-preservation-acceptance.md).**
+**Next: [531](531-enforce-checked-runtime-tooling.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -12,11 +12,7 @@ Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --wr
 
 ## 2. Local/deterministic test performance — immediately after 498
 
-Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the current-source review and preservation ledger. Completed [324](324-test-performance-baseline-and-proof-inventory.md) records the completed-498 baseline; execute the listed children against its evidence, and 337 owns final local acceptance. Preserve current assertions, real boundaries, failure detection and complete fresh validation. Use focused iteration and one final fresh gate per changed implementation candidate; do not repeat full suites for unchanged evidence. Unsafe or unhelpful cache/concurrency/consolidation candidates may remain unchanged with evidence. This track has no dependency on future backend/cloud acceptance and admits no hosted tests or deployment.
-
-| Task | Outcome | Human hold |
-| --- | --- | --- |
-| [337](337-test-performance-and-coverage-preservation-acceptance.md) | Accept preserved local coverage/isolation and measured performance; return to the workspace queue. | — |
+Completed local test-performance track: [323](323-test-performance-without-coverage-loss-plan.md) links the baseline and child commits, and [337](337-test-performance-and-coverage-preservation-acceptance.md) records fresh coverage-preservation acceptance, measured results and external proof limits. Later native/provider/cloud acceptance remains with its separate owners; no deployment was admitted here.
 
 ## 3. Checked runtime tooling and design review — after 337
 
