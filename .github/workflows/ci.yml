@@ -13,8 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         lane: [checks, packages, workers, native]
-    # CI remains suspended/manual-only. These caps are conservative candidates;
-    # validate resource measurements on the actual runner before activation.
+    # CI remains suspended/manual-only. The explicit two-task non-native lane
+    # caps have not been measured on this hosted runner; local Task 336 only
+    # measured a five-package pure TypeScript selection.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

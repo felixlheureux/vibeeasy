@@ -1,7 +1,8 @@
 import { defineConfig } from "vitest/config";
 
-// Ordinary Node/jsdom policy. Turbo admits two tasks; each Vitest invocation
-// shares two workers across its projects rather than sizing a pool to the host.
+// Ordinary Node/jsdom policy. Turbo defaults to one outer task; each Vitest
+// invocation shares two workers across its projects rather than sizing a pool
+// to the host. Explicit pure-task Turbo overrides do not change this pool.
 // Runtime/native lanes own their separate resource policy.
 export default defineConfig({
   test: {

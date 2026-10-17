@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** investigation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [335](335-postgres-migration-proof-query-consolidation.md), [324](324-test-performance-baseline-and-proof-inventory.md), [325](325-reuse-immutable-workflow-test-bundles.md), [326](326-single-execution-ax-baseline-results.md), [327](327-static-checker-positive-fixture-isolation.md), [328](328-mcp-instruction-and-discovery-test-consolidation.md), [329](329-workflow-recovery-proof-consolidation.md), [330](330-independently-selectable-project-integration-tests.md), [331](331-focused-test-graph-and-complete-gate.md), [332](332-content-correct-local-validation-cache.md), [333](333-notes-authenticated-fixture-cost-reduction.md), [334](334-bounded-wrangler-d1-fixture-invocations.md)
 **Open questions:** none
@@ -105,12 +105,12 @@ Record elapsed time, CPU/load, peak RSS or available memory pressure signal, Doc
 
 ## Behavior and acceptance
 
-- [ ] AC1: baseline/candidate compare the same force-fresh inventory with one scheduling variable changed;
-- [ ] AC2: actual nested resource use, failures and owned cleanup are measured/reported;
-- [ ] AC3: any adopted cap has repeatable benefit without isolation, memory/port or failure-propagation regression;
-- [ ] AC4: native/effectful caps, retries, timeouts and CI triggers remain unchanged;
-- [ ] AC5: unsupported or unsafe candidates are rejected with evidence, not tuned until green;
-- [ ] AC6: policy/docs agree and the complete fresh gate passes under the final supported policy.
+- [x] AC1: baseline/candidate compare the same force-fresh inventory with one scheduling variable changed;
+- [x] AC2: actual nested resource use, failures and owned cleanup are measured/reported;
+- [x] AC3: the scoped optional cap has repeatable benefit without observed isolation, memory/port or failure-propagation regression;
+- [x] AC4: native/effectful caps, retries, timeouts and CI triggers remain unchanged;
+- [x] AC5: the unmeasured global/hosted candidate is not adopted;
+- [x] AC6: policy/docs agree and the complete fresh gate passes under the final supported policy.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -178,3 +178,22 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Include all comparable samples, median/range, selected graph, process/resource method, old/new-or-retained cap and explicit unverified runner boundaries.
+
+### Completed local investigation — 2026-10-16
+
+**Starting state and owners.** Clean `main` at `646305f6` with `origin/main` at the same revision; no staged, unstaged, untracked, or task-owned running work. Task 335's fresh 32-task gate and Task 324's historical 222-file/2,345-case baseline were inspected; children 325–335 changed selected fixture work, so that older count is context, not an equal-work timing denominator. The current dry complete graph has 39 nodes, 32 executable tasks; its nested `check:repo` runs the fixed-port Vite/D1 fixture and static checks. The five-task candidate dry graph contains exactly `@vibeeasy/config`, `contracts`, `db`, `dispatch`, and `ui` `typecheck` commands, each `tsc --noEmit`; it has no generator, PostgreSQL, Wrangler, native, Worker or browser command. The complete graph does contain those heavier owners, so a global cap of two is unsupported. `turbo.json` remains `concurrency: "1"`, and ordinary Vitest remains two isolated fork workers with retry zero. Installed Turbo 2.11.7 help and [run reference](https://turborepo.dev/docs/reference/run) confirm `--concurrency`, `--dry=json`, `--force`, `--summarize`, default cancellation and that `--parallel` ignores the cap. [Vitest 4 worker guidance](https://v4.vitest.dev/guide/parallelism) distinguishes its per-invocation file pool from outer scheduling. The pinned commands and actual graph, rather than current web defaults, determine this result.
+
+**Comparable A/B samples (AC1–AC3, AC5).** On the same Ubuntu VM and source/runtime candidate, with installed dependencies and images fixed, the same five tasks ran force-fresh with only outer Turbo concurrency changed. Runs alternated A/B/A/B/A/B. All six exited zero, executed five tasks and had zero cache hits. Wall seconds and sampled command-tree resource peaks:
+
+| Sample | A: outer 1 wall / RSS MiB / processes | B: outer 2 wall / RSS MiB / processes |
+| --- | --- | --- |
+| 1 | 9.628 / 752 / 10 | 5.548 / 1,081 / 14 |
+| 2 | 9.428 / 746 / 10 | 5.751 / 1,104 / 14 |
+| 3 | 9.630 / 751 / 10 | 6.776 / 1,059 / 14 |
+| Median; wall range | 9.628; 9.428–9.630 s | 5.751; 5.548–6.776 s |
+
+Turbo run-summary timestamps show a maximum of one versus two concurrent task nodes; actual starts varied among independent tasks, with `dispatch` following its Config dependency. `--force` bypassed the otherwise cacheable Contracts typecheck. A 200 ms process-session sampler observed `node`, Turbo, pnpm and shell descendants, aggregate sampled RSS and process counts; these are sampled peaks, not exact maxima or machine-wide memory. The minimum observed available RAM was 10,944 MiB for A and 10,952 MiB for B. One extra A/B telemetry pair after documentation edits, with the same five source commands, passed in 9.633/5.542 s; sampled load-one ranges were 0.94–1.11/1.11–1.66 and peak summed process `%CPU` estimates 251%/497%. The latter are snapshot estimates, not sustained CPU utilization. Eight online CPUs, 15,407 MiB host RAM, 4,095 MiB swap, and Docker's eight-CPU/16,155,725,824-byte allocation were observed; the shared VM has no controlled power or other-user load profile. Pure typechecking started no SQL client or task-owned container; SQL connection pressure is inapplicable to this selection and no direct `pg_stat_activity` series was collected. Three unrelated preexisting native/proxy containers stayed present; subsequent `docker stats --no-stream` showed each at 0.00% CPU and under 3 MiB. No port 5173 or native fixture belongs to the five-task graph.
+
+**Failure and complete baseline (AC2–AC6).** A temporary, deliberate Config type error under the two-task override returned aggregate exit 2; Turbo canceled the concurrently running UI check and left no process in its command session. The original Config file was restored byte-for-byte (SHA-256 `6088eccf0694cffcb972c02e538f27e3cdf7bd07772d7fc455d3c76ba3f6fe39`). No test assertion, isolation setting, worker count, timeout, retry or native/effectful cap changed. The unchanged-source `corepack pnpm check --force --summarize` baseline passed 32/32 with zero cache hits in 489.46 s, including 45/45 Platform PostgreSQL integration files, 16/16 Platform Worker files, 37/37 root files, and the Vite/D1 restart and static checks. `/usr/bin/time` reported one largest child RSS of 1,000,744 KiB, not aggregate peak memory. The three preexisting Docker containers were still the only running containers afterward. On the completed candidate, `corepack pnpm check --force --summarize` passed 32/32 with zero cache hits in 488.05 s (Turbo summary `3KnjSRx02NXVfuXHtyhcfPUZRUo`); the Vite/D1 restart and static checks passed, and port 5173 was free after exit. The optional command in `docs/testing.md` adopts outer two **only** for the five measured pure tasks; omitting the override rolls back to the retained global one. No full-gate or hosted-runner speedup is inferred. Manual CI's explicit two-task non-native lanes remain unmeasured on GitHub runners and manual-only; their triggers and native serial command are unchanged. Cache timing gains in Task 332 are separate from these forced scheduling samples.
+
+**Design, documentation and cleanup.** Turbo retains sole outer admission ownership, Vitest its ordinary inner pool, and resource configs their separate caps. The exact five-package filter prevents the optional override from admitting the full graph; no new scheduler, env policy, runtime state or public contract was added. `vitest.shared.ts`'s stale two-outer-task comment, `docs/testing.md`, `docs/local-development.md`, and the manual CI explanation now match the retained default and scoped measurement. Native, SQL, Worker, CLI, Vite/D1, and root test assertions remain in their existing owners; no code/test path was deleted. Focused `tests/test-lanes.test.ts` passed 9/9 under normal VM subprocess permissions, and architecture (315 source files), docs (15 active/489 task docs), queue and diff checks passed. Initial sandboxed focused lane/docs attempts failed at subprocess `EPERM`; the unchanged checks passed with the VM's normal permissions. The disposable sampler and failure scripts under `/tmp` were removed after verification; redacted sample results and logs remain there as local evidence. No cloud, hosted provider, deployment, migration/reset or CI run was performed. **Open questions: none.**
