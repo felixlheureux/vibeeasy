@@ -16,7 +16,7 @@ from runner_journal import process_identity
 PLAN_MARKER = '```runner-validation\n'
 MAX_LOG_EXCERPT = 4096
 CHECKS = {
-    'complete': ['corepack', 'pnpm', 'check', '--force', '--summarize'],
+    'complete': ['corepack', 'pnpm', 'check', '--summarize'],
     'docs-only': ['corepack', 'pnpm', 'docs:check'],
     'runner': ['python3', '-B', 'scripts/test-vibeeasy-run.py'],
     'queue': ['python3', '-B', 'scripts/test-runner-queue.py'],

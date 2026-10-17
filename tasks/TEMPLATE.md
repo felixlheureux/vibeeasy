@@ -111,7 +111,7 @@ kind and actual changes are documentation only.
 | Metadata closeout | docs:check, queue --check, diff/affected formatting checks under the shared policy | After evidence/status/queue edits; retain valid code proof |
 | External acceptance | {{TASK_EXACT_REQUIRED_SUITE_OR_PREASSIGNED_OWNER_OR_NOT_APPLICABLE}} | Exact candidate/image/config |
 
-Default final deterministic acceptance for executable code changes follows [testing's current complete-gate policy](../docs/testing.md#validation-cadence-and-closeout), currently root `corepack pnpm check --force --summarize`. A narrower gate must be assigned and justified before implementation; the implementer cannot waive a failing/unavailable gate. Verify actual scripts, runner discovery and nonzero selected cases. A proposed test path is not evidence.
+Default final deterministic acceptance for executable code changes follows [testing's current complete-gate policy](../docs/testing.md#validation-cadence-and-closeout), currently root `corepack pnpm check --summarize`. A narrower gate must be assigned and justified before implementation; the implementer cannot waive a failing/unavailable gate. Verify actual scripts, runner discovery and nonzero selected cases. A proposed test path is not evidence.
 
 Finish formatter/autofix/generated-source writes before the final gate. Keep its validation inputs stable while it runs. After success, record completion evidence and queue state, then run applicable metadata checks. Do not rerun the full gate for a no-op formatter or verified evidence-only closeout; actual source/config/fixture changes follow the shared invalidation policy.
 

@@ -26,6 +26,10 @@ import runner_queue
 
 
 class RunnerTests(unittest.TestCase):
+    def test_default_complete_plan_uses_qualified_graph(self):
+        self.assertEqual(runner_validation.CHECKS["complete"],
+                         ["corepack", "pnpm", "check", "--summarize"])
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -50,6 +54,25 @@ class RunnerTests(unittest.TestCase):
 
     def result(self):
         return {"local_checks_passed": True, "commit_sha": self.git("rev-parse", "HEAD")}
+
+    def test_turbo_report_preserves_executed_and_reused_nodes(self):
+        runs = self.repo / '.turbo/runs'
+        runs.mkdir(parents=True)
+        (runs / 'sample.json').write_text(json.dumps({
+            'execution': {'command': 'turbo run check:repo', 'exitCode': 0,
+                          'failed': 0, 'attempted': 2},
+            'tasks': [
+                {'taskId': '//#check:repo', 'execution': {'exitCode': 0},
+                 'cache': {'status': 'MISS', 'local': False, 'remote': False}},
+                {'taskId': '@vibeeasy/config#test', 'execution': {'exitCode': 0},
+                 'cache': {'status': 'HIT', 'local': True, 'remote': False}},
+            ],
+        }))
+        count, report = runner_validation.turbo_report(self.repo, self.root, set())
+        self.assertEqual(count, 2)
+        result = json.loads((self.root / report).read_text())
+        self.assertEqual([(item['id'], item['cache']['status']) for item in result['tasks']],
+                         [('//#check:repo', 'MISS'), ('@vibeeasy/config#test', 'HIT')])
 
     def test_dirty_start_preserves_staged_unstaged_and_untracked_work(self):
         (self.repo / "source").write_text("staged\n")

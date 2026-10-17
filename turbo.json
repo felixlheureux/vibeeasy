@@ -192,6 +192,92 @@
     "//#sandbox:check": {
       "cache": false,
       "dependsOn": []
+    },
+    "@vibeeasy/config#typecheck": {
+      "cache": true,
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
+        "$TURBO_ROOT$/.node-version",
+        "$TURBO_ROOT$/scripts/repository-tasks.ts"
+      ],
+      "env": ["VIBEEASY_CACHE_TOOLCHAIN", "NODE_OPTIONS"],
+      "outputs": []
+    },
+    "@vibeeasy/db#typecheck": {
+      "cache": true,
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
+        "$TURBO_ROOT$/.node-version",
+        "$TURBO_ROOT$/scripts/repository-tasks.ts"
+      ],
+      "env": ["VIBEEASY_CACHE_TOOLCHAIN", "NODE_OPTIONS"],
+      "outputs": []
+    },
+    "@vibeeasy/dispatch#typecheck": {
+      "cache": true,
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
+        "$TURBO_ROOT$/.node-version",
+        "$TURBO_ROOT$/scripts/repository-tasks.ts"
+      ],
+      "env": ["VIBEEASY_CACHE_TOOLCHAIN", "NODE_OPTIONS"],
+      "outputs": []
+    },
+    "@vibeeasy/ui#typecheck": {
+      "cache": true,
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
+        "$TURBO_ROOT$/.node-version",
+        "$TURBO_ROOT$/scripts/repository-tasks.ts"
+      ],
+      "env": ["VIBEEASY_CACHE_TOOLCHAIN", "NODE_OPTIONS"],
+      "outputs": []
+    },
+    "@vibeeasy/config#test": {
+      "cache": true,
+      "dependsOn": ["//#check:early"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
+        "$TURBO_ROOT$/.node-version",
+        "$TURBO_ROOT$/scripts/repository-tasks.ts"
+      ],
+      "env": ["VIBEEASY_CACHE_TOOLCHAIN", "NODE_OPTIONS", "CI", "TZ"],
+      "outputs": []
+    },
+    "@vibeeasy/contracts#test": {
+      "cache": true,
+      "dependsOn": ["//#check:early"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
+        "$TURBO_ROOT$/.node-version",
+        "$TURBO_ROOT$/scripts/repository-tasks.ts"
+      ],
+      "env": ["VIBEEASY_CACHE_TOOLCHAIN", "NODE_OPTIONS", "CI", "TZ"],
+      "outputs": []
     }
   },
   "agentGuidance": false

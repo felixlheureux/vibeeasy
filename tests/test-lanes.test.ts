@@ -139,29 +139,47 @@ describe("test resource lane ownership", () => {
       expect(tasks[lane]).toEqual({ cache: false, dependsOn: [] });
   });
 
-  it("allows only the audited contracts typecheck cache and keeps acceptance fresh", () => {
+  it("allows only qualified no-output checks while preserving fresh owners", () => {
     const { tasks } = JSON.parse(read("turbo.json"));
-    expect(tasks["@vibeeasy/contracts#typecheck"]).toEqual({
-      cache: true,
-      dependsOn: [],
-      inputs: [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/tsconfig.base.json",
-        "$TURBO_ROOT$/pnpm-lock.yaml",
-        "$TURBO_ROOT$/pnpm-workspace.yaml",
-        "$TURBO_ROOT$/.node-version",
-        "$TURBO_ROOT$/scripts/repository-tasks.ts",
-      ],
-      env: ["VIBEEASY_CACHE_TOOLCHAIN", "NODE_OPTIONS"],
-      outputs: [],
-    });
-    for (const [name, task] of Object.entries(tasks).filter(
-      ([name]) => name !== "@vibeeasy/contracts#typecheck",
-    ))
-      expect(task, name).toHaveProperty("cache", false);
+    const typechecks = ["config", "contracts", "db", "dispatch", "ui"];
+    const tests = ["config", "contracts"];
+    const allowed = new Set([
+      ...typechecks.map((name) => `@vibeeasy/${name}#typecheck`),
+      ...tests.map((name) => `@vibeeasy/${name}#test`),
+    ]);
+    for (const name of typechecks) {
+      const task = tasks[`@vibeeasy/${name}#typecheck`];
+      expect(task.cache).toBe(true);
+      expect(task.outputs).toEqual([]);
+      expect(task.inputs).toContain("$TURBO_ROOT$/tsconfig.base.json");
+      expect(task.env).toEqual(
+        expect.arrayContaining(["VIBEEASY_CACHE_TOOLCHAIN", "NODE_OPTIONS"]),
+      );
+    }
+    for (const name of tests) {
+      const task = tasks[`@vibeeasy/${name}#test`];
+      expect(task).toMatchObject({
+        cache: true,
+        dependsOn: ["//#check:early"],
+        outputs: [],
+      });
+      expect(task.inputs).toContain("$TURBO_ROOT$/vitest.shared.ts");
+      expect(task.env).toEqual(expect.arrayContaining(["CI", "TZ"]));
+    }
+    for (const [name, task] of Object.entries(tasks)) {
+      if (!allowed.has(name)) expect(task, name).toHaveProperty("cache", false);
+    }
     const launcher = read("scripts/repository-tasks.ts");
     expect(launcher).toContain('"--cache=local:rw"');
     expect(launcher).toContain('TURBO_FORCE: "true"');
+    expect(launcher).toContain('installedVersion("vitest")');
+    for (const name of [
+      "TURBO_API",
+      "TURBO_TOKEN",
+      "TURBO_TEAM",
+      "TURBO_TEAMID",
+    ])
+      expect(launcher).toContain(`"${name}"`);
     expect(tasks.typecheck).toEqual({
       cache: false,
       dependsOn: ["^typecheck"],

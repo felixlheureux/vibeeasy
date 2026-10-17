@@ -8,17 +8,32 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const args = process.argv.slice(2);
 const forceFresh = args.includes("--force");
 const completeCheck = args.includes("check:repo");
-const typescript = JSON.parse(
-  readFileSync(resolve(root, "node_modules/typescript/package.json"), "utf8"),
-) as { version: string };
-// Turbo hashes this actual runtime identity for the audited typecheck. Version
-// declarations alone cannot distinguish two installed Node/TypeScript toolchains.
+const installedVersion = (name: string) =>
+  (
+    JSON.parse(
+      readFileSync(resolve(root, `node_modules/${name}/package.json`), "utf8"),
+    ) as { version: string }
+  ).version;
+// Turbo hashes this runtime identity for the qualified typechecks and Node tests.
+// Version declarations alone cannot distinguish installed toolchains.
 const cacheToolchain = [
   process.version,
   process.platform,
   process.arch,
-  typescript.version,
+  installedVersion("typescript"),
+  installedVersion("vitest"),
 ].join("/");
+// Local validation never needs an ambient remote-cache endpoint or token.
+const localEnv = { ...process.env };
+for (const name of [
+  "TURBO_API",
+  "TURBO_TOKEN",
+  "TURBO_TEAM",
+  "TURBO_TEAMID",
+  "TURBO_REMOTE_CACHE_SIGNATURE_KEY",
+]) {
+  delete localEnv[name];
+}
 const child = spawn(
   resolve(root, "node_modules/.bin/turbo"),
   [
@@ -33,7 +48,7 @@ const child = spawn(
     cwd: root,
     stdio: "inherit",
     env: {
-      ...process.env,
+      ...localEnv,
       VIBEEASY_CACHE_TOOLCHAIN: cacheToolchain,
       // Turbo's documented force environment variable reaches nested launchers.
       ...(forceFresh ? { TURBO_FORCE: "true" } : {}),

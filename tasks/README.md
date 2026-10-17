@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [538](538-qualified-local-validation-reuse.md).**
+**Next: [472](472-source-revision-format-and-policy.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -21,10 +21,6 @@ Completed local test-performance track: [323](323-test-performance-without-cover
 ## 4. Local validation workflow — after completed Website validation
 
 Improve the coding loop without losing required coverage. 536 moves inexpensive failures before costly suites; 537 gives the existing runner ownership of validation, repair handoff and dashboard progress; 538 qualifies limited local reuse. [Testing](../docs/testing.md#validation-cadence-and-closeout) owns cadence and metadata closeout. Preserve current resource caps, native/provider/cloud proof owners and all holds; no new service, CI trigger or deployment. Completed 323/337 evidence remains historical and is not reopened.
-
-| Task | Outcome | Human hold |
-| --- | --- | --- |
-| [538](538-qualified-local-validation-reuse.md) | Reuse only qualified unchanged checks while preserving complete acceptance. | — |
 
 ## 5. Reliable workspaces and durable source — resume after local validation
 
