@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P1
 **Depends on:** [473](473-native-source-capture.md)
 **Open questions:** none
@@ -46,10 +46,10 @@ Routine package pin, helper names and fixture placement are delegated after sour
 
 ## Behavior and acceptance
 
-- [ ] AC1: Real semantic initialization, outline, definition, references and diagnostics use the library transport and retain current bounded, generation-correct output.
-- [ ] AC2: Fragmented/coalesced frames and server requests/notifications work; oversized headers/bodies, malformed/incomplete frames, process exit and timeout reject pending work with the first useful cause and no unbounded buffer/waiter.
-- [ ] AC3: Manual message serialization/parser/ID/dispatch ownership is deleted; source/version/path/normalization and error assertions remain at their existing owners.
-- [ ] AC4: Exact image-owned dependency/lock, compiler and required runner gate are wired; focused, native and final deterministic proof is recorded with current docs and no cloud claim.
+- [x] AC1: Real semantic initialization, outline, definition, references and diagnostics use the library transport and retain current bounded, generation-correct output.
+- [x] AC2: Fragmented/coalesced frames and server requests/notifications work; oversized headers/bodies, malformed/incomplete frames, process exit and timeout reject pending work with the first useful cause and no unbounded buffer/waiter.
+- [x] AC3: Manual message serialization/parser/ID/dispatch ownership is deleted; source/version/path/normalization and error assertions remain at their existing owners.
+- [x] AC4: Exact image-owned dependency/lock, compiler and required runner gate are wired; focused, native and final deterministic proof is recorded with current docs and no cloud claim.
 
 | Scenario / criterion | Expected result | Proof boundary |
 | --- | --- | --- |
@@ -92,4 +92,17 @@ Follow [delivery](../docs/task-authoring.md#completion-and-git-delivery). Commit
 
 ## Completion record
 
-Not implemented. Record starting revision/protected 473 work; AC → exact entry/test/candidate/result; dependency pin/public API/byte-admission reason; actual ownership/removal review; native image and cleanup; local versus assigned external proof; docs/queue closeout and verified Git delivery. No open questions at completion; otherwise name the failed boundary, owner and next action.
+Completed locally on `main` from `841d55d2` (`origin/main`), with no staged, unstaged, untracked or unpushed predecessor work at start. Task 473 was the completed HEAD commit; its source-capture implementation and evidence were inspected and left untouched. The tested image was `sha256:f3d1a5f4f89e3700afe563ccba72268fb66429a5ca2c87781de48b068a228a7a` on local rootless Docker. No hosted deployment or cloud proof was attempted; 489 and 504 retain those owners.
+
+| AC | Implementation and evidence |
+| --- | --- |
+| AC1 | `outline-server.mts` uses the pinned `vscode-jsonrpc/node` reader, writer and message connection. The real image native case passed initialization, outline after a source update, definition, references and workspace diagnostics against the selected Project TypeScript. Existing source generation and project-load synchronization remain in `synchronization.mts`; its notification write is now awaited before reload. |
+| AC2 | The pre-reader `BoundedFrameStream` admits at most 8 MiB including a header capped at 8192 bytes, rejects missing/duplicate/oversized lengths before the library reader buffers a body, and rejects incomplete EOF. Eight focused stdio tests cover split/coalesced notifications, server request dispatch, malformed JSON, excessive headers/bodies, invalid/duplicate lengths and truncated EOF. The real native fixture passed malformed, oversized and truncated child output, process restart and RPC-error evidence. Incomplete body now correctly reports `lsp.frame`/`language_server_frame_invalid`. Library disposal settles pending requests; the existing first-failure owner retains cause/phase and kills the child. |
+| AC3 | Removed the bridge's manual `send` serialization, `receive` dispatch, `parseFrames`, numeric ID counter and pending Map. ResponseError is projected through the existing safe `languageServerFailure` boundary; path, version, normalization and public schemas remain owned where they were. No second transport, parser or pending map was introduced. |
+| AC4 | Platform dev dependency and lock declare exact `vscode-jsonrpc` 9.0.3. The image-owned npm manifest/lock pins it alongside unchanged `typescript-language-server` 6.0.1; Docker uses `npm ci`, copies the checked `.mts` helper and makes tooling readable to the unprivileged role. `semantic-native` is fixed in the runner registry with a nonzero Vitest assertion. Current code architecture, testing, runner and local image docs plus 514 were updated. |
+
+Dependency decision: Node streams have no JSON-RPC/LSP framing or request dispatcher; the repo had only transitive `vscode-jsonrpc` through other language tools. The [official Node example](https://github.com/microsoft/vscode-languageserver-node/blob/main/jsonrpc/README.md) supports `StreamMessageReader`, `StreamMessageWriter` and `createMessageConnection`; installed 9.0.3 source/types show its reader appends headers and waits for declared bodies without a byte ceiling, while connection disposal rejects pending responses. That allocation behavior is the concrete reason for the narrow byte-only guard. Its output is fed to the supported reader, which still owns JSON decode and message dispatch. The exact Node 24 image imports the public package path and runs direct `.mts`.
+
+Verification on final source: focused semantic unit suites 28/28; strict runtime-tooling and Platform typechecks; runner registry suite 16/16; architecture guard; docs check; required semantic native 1/1 with three owned fixture creations and zero residue; `corepack pnpm check --summarize` 40/40 tasks (5 qualified cache hits), after fixing a test-only import-order and callback return error found by the first complete run. Final formatter had no semantic image-byte drift: bridge and guard SHA-256 matched the native image. No cloud, host, CI or deployment pass is claimed.
+
+Design review: the IDE service still owns authorization/generation, ProjectSandbox still owns process admission, the bridge still owns synchronization and normalization, and the library now owns protocol mechanics. The byte guard has no JSON parsing, IDs or business state. Framing errors and EOF fail once at the bridge and dispose the library connection; no retry or restart is inferred from cancellation. The only changed fixture prerequisite was initializing disposable Git with ignored `node_modules` so real workspace diagnostics can use their existing bounded file discovery. No debug probes or owned running processes remain. Open questions: none.

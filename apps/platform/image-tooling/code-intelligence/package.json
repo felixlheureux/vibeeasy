@@ -1,0 +1,9 @@
+{
+  "name": "vibeeasy-code-intelligence-image",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "typescript-language-server": "6.0.1",
+    "vscode-jsonrpc": "9.0.3"
+  }
+}

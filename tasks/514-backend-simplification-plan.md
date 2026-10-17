@@ -141,7 +141,7 @@ The [2026-10-17 Cloudflare SDK compatibility review](../discussions/cloudflare-s
 
 | Owner | Bounded outcome and removal |
 | --- | --- |
-| [539](539-standard-semantic-jsonrpc-transport.md) | Supported JSON-RPC transport replaces handwritten framing/request identity/dispatch; semantic policy and explicit byte/failure bounds remain |
+| [539](539-standard-semantic-jsonrpc-transport.md) | Image-locked vscode-jsonrpc/node owns stdio framing/request identity/dispatch; semantic policy and a bounded pre-reader byte admission remain |
 | [540](540-schema-validated-native-runtime-inputs.md) | Image-owned Zod schemas/inferred mode inputs replace repeated native structural validation and fabricated intersection fields |
 | [541](541-schema-validated-build-migration-inputs.md) | Image-owned build/migration input schemas remove structural parser/type mirrors; real SQL/source/credential policy stays intact |
 | [542](542-maintained-uuidv7-generation.md) | Maintained v7 generation replaces handwritten bit packing; canonical VibeEasy ID encoding/validation is unchanged |

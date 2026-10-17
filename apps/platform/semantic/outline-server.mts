@@ -4,6 +4,9 @@ import { createServer } from "node:http";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { resolve, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { BoundedFrameStream } from "./byte-admission.mts";
+import { createMessageConnection, ResponseError, StreamMessageReader, StreamMessageWriter } from "vscode-jsonrpc/node";
+import type { MessageConnection } from "vscode-jsonrpc/node";
 import { normalizeLocations } from "./locations.mts";
 import { normalizeSymbols } from "./outline.mts";
 import { discoverDiagnosticFiles, normalizeTsDiagnostics, readDiagnosticSource } from "./diagnostics.mts";
@@ -26,7 +29,6 @@ const MAX_DIAGNOSTIC_FILES = Number(process.argv[11]);
 const MAX_OUTLINE_DEPTH = Number(process.argv[12]);
 const MAX_OUTLINE_TEXT_BYTES = Number(process.argv[13]);
 const MAX_DIAGNOSTIC_TEXT_BYTES = Number(process.argv[14]);
-const MAX_FRAME_BYTES = 8 * 1024 * 1024;
 const SYMBOL_KINDS = ["file", "module", "namespace", "package", "class", "method", "property", "field", "constructor", "enum", "interface", "function", "variable", "constant", "string", "number", "boolean", "array", "object", "key", "null", "enum_member", "struct", "event", "operator", "type_parameter"];
 const SERVER = "/opt/vibeeasy-code-intelligence/node_modules/typescript-language-server/lib/cli.mjs";
 const generation = process.argv[2];
@@ -35,13 +37,10 @@ if (!generation || !/^[a-f0-9-]{36}$/.test(generation) ||
     ![PORT, READY_TIMEOUT_MS, MAX_SYMBOLS, MAX_NAME_LENGTH, MAX_FILE_BYTES, MAX_LOCATIONS, MAX_DIAGNOSTICS, MAX_DIAGNOSTIC_MESSAGE, MAX_DIAGNOSTIC_FILES, MAX_OUTLINE_DEPTH, MAX_OUTLINE_TEXT_BYTES, MAX_DIAGNOSTIC_TEXT_BYTES]
       .every((value) => Number.isSafeInteger(value) && value > 0)) process.exit(2);
 
-type Pending = { resolve: (result: unknown) => void; reject: (error: unknown) => void; method: string };
 type QueryKind = "outline" | "definition" | "references";
 type DiagnosticResult = ReturnType<typeof normalizeTsDiagnostics>["diagnostics"];
-const pending = new Map<number, Pending>();
 const projectLoads = createProjectLoadTracker();
-let nextId = 1;
-let buffer = Buffer.alloc(0);
+let connection: MessageConnection | undefined;
 let selectedVersion: unknown;
 let selectedVersionResolve!: () => void;
 let selectedVersionReject!: (error: Error) => void;
@@ -72,65 +71,23 @@ function fail(error: unknown, phase: SemanticPhase = "lsp.process") {
   unavailablePhase = phase;
   selectedVersionReject(unavailable);
   projectLoads.fail(unavailable);
-  for (const { reject } of pending.values()) reject(unavailable);
-  pending.clear();
+  connection?.dispose();
+  languageServer?.kill();
 }
 
-function send(message: object) {
-  if (!languageServer || languageServer.exitCode !== null || unavailable) {
-    throw unavailable ?? new Error("language_server_stopped");
-  }
-  const body = Buffer.from(JSON.stringify(message));
-  languageServer.stdin.write(`Content-Length: ${body.length}\r\n\r\n`);
-  languageServer.stdin.write(body);
+async function send(method: string, params: unknown) {
+  if (!connection || unavailable) throw unavailable ?? new Error("language_server_stopped");
+  try { await withTimeout(connection.sendNotification(method, params), READY_TIMEOUT_MS, "semantic_request_timeout"); }
+  catch (error) { fail(error, "lsp.process"); throw unavailable ?? error; }
 }
 
-function request(method: string, params: unknown): Promise<unknown> {
-  const id = nextId++;
-  return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, method });
-    try { send({ jsonrpc: "2.0", id, method, params }); }
-    catch (error) { pending.delete(id); reject(error); }
-  });
-}
-
-function receive(message: unknown) {
-  if (!record(message)) throw new Error("language_server_frame_invalid");
-  if (Number.isSafeInteger(message.id) && !message.method) {
-    const id = message.id as number;
-    const waiter = pending.get(id);
-    if (!waiter) return;
-    const hasResult = Object.hasOwn(message, "result"), hasError = Object.hasOwn(message, "error");
-    if (hasResult === hasError || (hasError && !record(message.error))) throw new Error("language_server_frame_invalid");
-    pending.delete(id);
-    if (hasError) waiter.reject(languageServerFailure(message.error, waiter.method));
-    else waiter.resolve(message.result);
-    return;
-  }
-  if (Number.isSafeInteger(message.id) && typeof message.method === "string") {
-    send({ jsonrpc: "2.0", id: message.id, result: message.method === "workspace/configuration" ? [] : null });
-    return;
-  }
-  if (message.method === "$/typescriptVersion") {
-    selectedVersion = message.params;
-    selectedVersionResolve();
-  }
-  if (message.method === "$/progress") projectLoads.progress(message.params);
-}
-
-function parseFrames(chunk: Buffer) {
-  buffer = Buffer.concat([buffer, chunk]);
-  if (buffer.length > MAX_FRAME_BYTES) throw new Error("language_server_output_limit");
-  for (;;) {
-    const end = buffer.indexOf("\r\n\r\n");
-    if (end < 0) return;
-    const header = buffer.subarray(0, end).toString("ascii");
-    const length = Number(/(?:^|\r\n)Content-Length: (\d+)/i.exec(header)?.[1]);
-    if (!Number.isSafeInteger(length) || length < 0 || length > MAX_FRAME_BYTES) throw new Error("language_server_frame_invalid");
-    if (buffer.length < end + 4 + length) return;
-    const body = buffer.subarray(end + 4, end + 4 + length);
-    buffer = buffer.subarray(end + 4 + length);
-    receive(JSON.parse(body.toString("utf8")));
+async function request(method: string, params: unknown): Promise<unknown> {
+  if (!connection || unavailable) throw unavailable ?? new Error("language_server_stopped");
+  try { return await connection.sendRequest(method, params); }
+  catch (error) {
+    if (unavailable) throw unavailable;
+    if (error instanceof ResponseError) throw languageServerFailure(error, method);
+    throw error;
   }
 }
 
@@ -158,7 +115,17 @@ async function start() {
     env: { ...process.env, TSS_LOG: "-level off" },
   });
   languageServer = server;
-  server.stdout.on("data", (chunk: Buffer) => { try { parseFrames(chunk); } catch (error) { fail(error, "lsp.frame"); server.kill(); } });
+  const admitted = new BoundedFrameStream();
+  admitted.on("error", error => { fail(error, "lsp.frame"); server.kill(); });
+  server.stdout.pipe(admitted);
+  connection = createMessageConnection(new StreamMessageReader(admitted), new StreamMessageWriter(server.stdin));
+  connection.onError(([error]) => { fail(error, "lsp.frame"); server.kill(); });
+  connection.onClose(() => { fail(new Error("language_server_stopped")); });
+  connection.onRequest("workspace/configuration", () => []);
+  connection.onRequest(() => null);
+  connection.onNotification("$/typescriptVersion", params => { selectedVersion = params; selectedVersionResolve(); });
+  connection.onNotification("$/progress", params => projectLoads.progress(params));
+  connection.listen();
   server.on("error", (error) => fail(error, "lsp.process"));
   server.on("exit", () => fail(new Error("language_server_stopped")));
   await withTimeout(request("initialize", {
@@ -171,7 +138,7 @@ async function start() {
       tsserver: { path: tsserverPath, logVerbosity: "off", trace: "off", useSyntaxServer: "never" },
     },
   }), READY_TIMEOUT_MS, "language_server_initialize_timeout");
-  send({ jsonrpc: "2.0", method: "initialized", params: {} });
+  await send("initialized", {});
   await withTimeout(selectedVersionReady, READY_TIMEOUT_MS, "typescript_version_timeout");
   // The notification is sent during initialization; only explicit local selection is accepted.
   if (!record(selectedVersion) || selectedVersion.source !== "user-setting" || selectedVersion.version !== packageJson.version) {
@@ -195,9 +162,9 @@ async function query(kind: QueryKind, inputPath: unknown, line: unknown, charact
   const uri = pathToFileURL(actual).href;
   if (typeof sourceGeneration !== "number" || !Number.isSafeInteger(sourceGeneration) || sourceGeneration < 0) throw new Error("invalid_source_generation");
   try {
-    await sourceSynchronizer.ensure(sourceGeneration, actual, () => send({ jsonrpc: "2.0", method: "textDocument/didOpen", params: {
+    await sourceSynchronizer.ensure(sourceGeneration, actual, () => send("textDocument/didOpen", {
       textDocument: { uri, languageId: relativePath.endsWith("x") ? (relativePath.endsWith("tsx") ? "typescriptreact" : "javascriptreact") : (relativePath.endsWith("ts") ? "typescript" : "javascript"), version: 1, text: contents.toString("utf8") },
-    } }), Date.now() + READY_TIMEOUT_MS);
+    }), Date.now() + READY_TIMEOUT_MS);
     const raw = await withTimeout(request(
       kind === "outline" ? "textDocument/documentSymbol" : kind === "definition" ? "textDocument/definition" : "textDocument/references",
       kind === "outline" ? { textDocument: { uri } } : {
@@ -216,7 +183,7 @@ async function query(kind: QueryKind, inputPath: unknown, line: unknown, charact
     }
     throw error;
   } finally {
-    try { send({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri } } }); }
+    try { await send("textDocument/didClose", { textDocument: { uri } }); }
     catch { /* The process is already unavailable. */ }
   }
 }
@@ -254,10 +221,10 @@ async function diagnostics(scope: unknown, sourceGeneration: unknown, limit: unk
     const uri = pathToFileURL(actual).href;
     let primary: unknown;
     try {
-      await sourceSynchronizer.ensure(sourceGeneration, actual, () => send({ jsonrpc: "2.0", method: "textDocument/didOpen", params: { textDocument: {
+      await sourceSynchronizer.ensure(sourceGeneration, actual, () => send("textDocument/didOpen", { textDocument: {
         uri, languageId: path.endsWith("tsx") ? "typescriptreact" : path.endsWith("jsx") ? "javascriptreact" : path.endsWith("ts") ? "typescript" : "javascript",
         version: sourceGeneration + 1, text: content,
-      } } }), deadline);
+      } }), deadline);
       // Each opened file gets its own request/response content barrier.
       const bodies: unknown[] = [];
       for (const command of ["syntacticDiagnosticsSync", "semanticDiagnosticsSync", "suggestionDiagnosticsSync"])
@@ -269,7 +236,7 @@ async function diagnostics(scope: unknown, sourceGeneration: unknown, limit: unk
       if (normalized.truncated || (result.diagnostics.length >= limit && index < files.length - 1)) { result.truncated = true; break; }
     } catch (error) { primary = error; throw error; }
     finally {
-      try { send({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri } } }); }
+      try { await send("textDocument/didClose", { textDocument: { uri } }); }
       catch (cleanup) {
         if (primary !== undefined) throw new AggregateError([primary, cleanup], "semantic_request_and_close_failed", { cause: primary });
         throw cleanup;

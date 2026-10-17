@@ -29,6 +29,11 @@ class RunnerTests(unittest.TestCase):
     def test_default_complete_plan_uses_qualified_graph(self):
         self.assertEqual(runner_validation.CHECKS["complete"],
                          ["corepack", "pnpm", "check", "--summarize"])
+        self.assertEqual(runner_validation.CHECKS["semantic-native"],
+                         ["corepack", "pnpm", "--filter", "@vibeeasy/platform", "exec", "vitest", "run",
+                          "--config", "vitest.sandbox-native.config.ts", "tests/runtime/native/io.runtime.test.ts",
+                          "-t", "starts the actual image semantic role"])
+        self.assertEqual(runner_validation.cases_for("semantic-native", "Tests  1 passed (1)"), 1)
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

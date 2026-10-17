@@ -28,7 +28,8 @@ RUN node /tmp/prefetch-app.mts /tmp/app-v1.json \
     && rm /tmp/game-v1.json /tmp/website-v1.json /tmp/app-v1.json /tmp/basic-v1.json /tmp/prefetch-app.mts
 
 # The semantic adapter is immutable image tooling; generated projects supply tsserver.
-RUN npm install --prefix /opt/vibeeasy-code-intelligence --no-audit --no-fund --save-exact typescript-language-server@6.0.1
+COPY apps/platform/image-tooling/code-intelligence/package*.json /opt/vibeeasy-code-intelligence/
+RUN npm ci --prefix /opt/vibeeasy-code-intelligence --ignore-scripts --no-audit --no-fund
 
 # Only development compute owns the matched upstream library and Chromium.
 # npm ci verifies the committed dependency graph; browser revision is owned by it.
@@ -40,11 +41,13 @@ RUN npm ci --prefix /opt/vibeeasy-playwright --ignore-scripts --no-audit --no-fu
 
 # Keep semantic-only edits after the larger Chromium dependency layer.
 COPY apps/platform/semantic/outline-server.mts /opt/vibeeasy-code-intelligence/outline-server.mts
+COPY apps/platform/semantic/byte-admission.mts /opt/vibeeasy-code-intelligence/byte-admission.mts
 COPY apps/platform/semantic/outline.mts /opt/vibeeasy-code-intelligence/outline.mts
 COPY apps/platform/semantic/locations.mts /opt/vibeeasy-code-intelligence/locations.mts
 COPY apps/platform/semantic/diagnostics.mts /opt/vibeeasy-code-intelligence/diagnostics.mts
 COPY apps/platform/semantic/synchronization.mts /opt/vibeeasy-code-intelligence/synchronization.mts
 COPY apps/platform/semantic/failure.mts /opt/vibeeasy-code-intelligence/failure.mts
+RUN chmod -R a+rX,go-w /opt/vibeeasy-code-intelligence
 RUN mkdir -p /workspace/.vibeeasy/verification
 # Store blobs stay image-owned and readable. Guest owns the store directories
 # so pnpm can add content without copying the prefetched gigabyte.

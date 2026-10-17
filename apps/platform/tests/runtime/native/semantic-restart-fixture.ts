@@ -73,6 +73,8 @@ export async function assertSemanticRestart(
     }),
   );
   await write("index.ts", "export const first = 1;\n");
+  await write(".gitignore", "node_modules/\n");
+  await command(stub, ["git", "init"]);
   const install = await command(
     stub,
     [
@@ -145,20 +147,19 @@ export async function assertSemanticRestart(
       });
     return role;
   };
-  const query = async (source_generation: number) => {
+  const semanticRequest = async (route: string, body: object) => {
     const result = await command(
       stub,
       [
         "curl",
         "--silent",
-        "--fail",
         "--max-time",
         "10",
         "-H",
         "content-type: application/json",
         "--data",
-        JSON.stringify({ path: "index.ts", source_generation }),
-        "http://localhost:5174/outline",
+        JSON.stringify(body),
+        `http://localhost:5174/${route}`,
       ],
       15000,
     );
@@ -166,13 +167,41 @@ export async function assertSemanticRestart(
     return JSON.parse(result.stdout);
   };
   const first = await start();
-  expect(await query(0)).toMatchObject({
+  expect(
+    await semanticRequest("outline", {
+      path: "index.ts",
+      source_generation: 0,
+    }),
+  ).toMatchObject({
     symbols: [expect.objectContaining({ name: "first" })],
   });
   await write("index.ts", "export const second = 2;\n");
-  expect(await query(1)).toMatchObject({
+  expect(
+    await semanticRequest("outline", {
+      path: "index.ts",
+      source_generation: 1,
+    }),
+  ).toMatchObject({
     symbols: [expect.objectContaining({ name: "second" })],
   });
+  for (const route of ["definition", "references"])
+    expect(
+      await semanticRequest(route, {
+        path: "index.ts",
+        line: 1,
+        character: 14,
+        source_generation: 1,
+      }),
+    ).toMatchObject({
+      locations: [expect.objectContaining({ path: "index.ts" })],
+    });
+  const diagnosticResult = await semanticRequest("diagnostics", {
+    scope: "workspace",
+    source_generation: 1,
+    limit: MAX_CODE_DIAGNOSTICS,
+  });
+  expect(diagnosticResult).toMatchObject({ diagnostics: expect.any(Array) });
+  expect(diagnosticResult.scanned_files).toBeGreaterThan(0);
   // Simulate an application-side exit without retiring the role metadata.
   expect(
     (await fixtureCommand(privilegedStub, ["kill", "-TERM", String(first.pid)]))
@@ -312,6 +341,34 @@ export async function assertSemanticRestart(
     },
   });
   await stub.stopRole("semantic", Date.now() + 10000);
+  for (const output of [
+    "process.stdout.write('Content-Length: 8388608\\r\\n\\r\\n'); setInterval(() => {}, 1000);",
+    "process.stdout.write('X: ' + 'x'.repeat(8192)); setInterval(() => {}, 1000);",
+  ]) {
+    await fixtureCommand(privilegedStub, [
+      "node",
+      "-e",
+      `require('node:fs').writeFileSync(${JSON.stringify(protocolFixture)},${JSON.stringify(output)});`,
+    ]);
+    await start(false);
+    const rejected = await stub.fetchSemantic(
+      new Request("http://localhost:5174/health"),
+    );
+    expect(await rejected.json()).toMatchObject({
+      ready: false,
+      failure: {
+        phase: "lsp.frame",
+        nodes: [
+          expect.objectContaining({
+            reason: output.includes("8388608")
+              ? "language_server_frame_invalid"
+              : "language_server_output_limit",
+          }),
+        ],
+      },
+    });
+    await stub.stopRole("semantic", Date.now() + 10000);
+  }
   await fixtureCommand(privilegedStub, [
     "node",
     "-e",
@@ -324,8 +381,10 @@ export async function assertSemanticRestart(
   expect(await truncated.json()).toMatchObject({
     ready: false,
     failure: {
-      phase: "lsp.process",
-      nodes: [expect.objectContaining({ reason: "language_server_stopped" })],
+      phase: "lsp.frame",
+      nodes: [
+        expect.objectContaining({ reason: "language_server_frame_invalid" }),
+      ],
     },
   });
   await stub.stopRole("semantic", Date.now() + 10000);

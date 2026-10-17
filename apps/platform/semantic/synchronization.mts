@@ -64,7 +64,7 @@ export function createSourceSynchronizer(
   let synchronizedGeneration = -1;
   return {
     currentGeneration: () => synchronizedGeneration,
-    async ensure(sourceGeneration: number, openedFile: string, openFile: () => void, deadline: number) {
+    async ensure(sourceGeneration: number, openedFile: string, openFile: () => void | Promise<void>, deadline: number) {
       if (!Number.isSafeInteger(sourceGeneration) || sourceGeneration < 0)
         throw new Error("invalid_source_generation");
       if (sourceGeneration < synchronizedGeneration)
@@ -72,13 +72,13 @@ export function createSourceSynchronizer(
       if (sourceGeneration > synchronizedGeneration) {
         const loaded = projectLoads.arm(deadline);
         try {
-          openFile();
+          await openFile();
           await Promise.all([reloadProjects(deadline), loaded]);
         } catch (error) {
           projectLoads.fail(error instanceof Error ? error : new Error("semantic_sync_failed", { cause: error }));
           throw error;
         }
-      } else openFile();
+      } else await openFile();
       const info = await projectInfo(openedFile, deadline);
       if (!info || typeof info !== "object" || !("configFileName" in info) || typeof info.configFileName !== "string" ||
           ("languageServiceDisabled" in info && info.languageServiceDisabled === true))

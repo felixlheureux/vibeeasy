@@ -633,6 +633,7 @@ and [storage configuration](https://github.com/modelcontextprotocol/inspector/bl
 Development uses the native Sandbox runtime; Task 193 retains final recovery acceptance. Build the local native fixture explicitly from the repository root:
 
 ```bash
+# The semantic bridge dependencies are locked in apps/platform/image-tooling/code-intelligence/package-lock.json.
 docker build --platform linux/amd64 -f apps/platform/Dockerfile -t vibeeasy-project-sandbox-native:local .
 corepack pnpm test:native:foundation --summarize
 corepack pnpm test:native:db --summarize
