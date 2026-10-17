@@ -482,6 +482,10 @@ admission or PostgreSQL provenance, and no uncertain SQL is replayed.
 The isolated checked `migration-tooling/runner.mts` owns immutable Git bundle
 reading, SQLite authorization and official CLI execution. The migration image
 runs it directly; the Builds image imports its same `readBundle` function.
+Private build and migration action inputs use inferred types from the checked
+`image-tooling/build-migration-inputs/input-schema.mts` schemas. Both images
+install locked Zod 4.5.4 beside that trusted schema; schema validation only
+checks wire shape, while the runner retains immutable source and SQL policy.
 Deployment services retain applicability, admission and settlement policy.
 
 Candidate health retains at most first-distinct/final bounded probe errors and

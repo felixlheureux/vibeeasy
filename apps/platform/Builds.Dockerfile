@@ -16,6 +16,9 @@ RUN node /tmp/prefetch-app.mts /tmp/app-v1.json && node /tmp/prefetch-app.mts /t
 RUN mkdir -p /home/node/.cache && cp -a /root/.cache/pnpm /home/node/.cache/pnpm && chown -R 1000:1000 /home/node/.cache
 COPY apps/platform/build-tooling/runner.mts /opt/build-tooling/runner.mts
 COPY apps/platform/build-tooling/astro-profile.mts /opt/build-tooling/astro-profile.mts
+COPY apps/platform/image-tooling/build-migration-inputs/package*.json /opt/image-tooling/build-migration-inputs/
+RUN npm ci --prefix /opt/image-tooling/build-migration-inputs --ignore-scripts --no-audit --no-fund
+COPY --chmod=0644 apps/platform/image-tooling/build-migration-inputs/input-schema.mts /opt/image-tooling/build-migration-inputs/input-schema.mts
 COPY apps/platform/migration-tooling/runner.mts /opt/migration-tooling/runner.mts
 COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 WORKDIR /workspace

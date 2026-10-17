@@ -21,7 +21,7 @@ docker build --platform linux/amd64 -f apps/platform/Migrations.Dockerfile -t vi
 corepack pnpm --filter @vibeeasy/platform test:runtime:migrations
 ```
 
-The migration image runs `/opt/vibeeasy-migrations/runner.mts` directly with pinned Node 24.21.0. The Builds image copies the same checked source at `/opt/migration-tooling/runner.mts` for its bundle reader. Rebuild both local images after editing it; Platform `typecheck` includes the strict runtime-tooling program.
+The migration image runs `/opt/vibeeasy-migrations/runner.mts` directly with pinned Node 24.21.0. The Builds image copies the same checked source at `/opt/migration-tooling/runner.mts` for its bundle reader. Rebuild both local images after editing it or the shared private input schema. Both images install pinned Zod 4.5.4 under `/opt/image-tooling/build-migration-inputs/`; their checked runners import that image-owned module. Platform `typecheck` includes the strict runtime-tooling program.
 
 Image construction needs registry access. The proof uses real local native compute,
 DirectoryBackup and R2 with internet disabled; it requires no provider credential.

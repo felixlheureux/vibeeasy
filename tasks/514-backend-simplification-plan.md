@@ -129,6 +129,7 @@ The 2026-10-17 source review found a concrete enforcement gap: the common archit
 | --- | --- |
 | [531](531-enforce-checked-runtime-tooling.md) | Enforce source classification/import rules and real compiler membership; exact temporary migration exceptions |
 | [532](532-typed-native-process-tooling.md) | One checked native process tree; preserve root/guest isolation, command receipts, settlement and current ProjectSandbox ownership |
+| [541](541-schema-validated-build-migration-inputs.md) | Image-owned private build/migration input schemas with retained provenance and SQL policy |
 | [533](533-typed-migration-tooling.md) | One checked migration runner; preserve real authorizer, official CLI, immutable inputs and diagnostics |
 | [534](534-typed-build-and-prefetch-tooling.md) | Checked build/preparation helpers; preserve exact inputs, artifacts and one migration bundle reader |
 | [535](535-typed-semantic-runtime-tooling.md) | Checked retained semantic bridge; preserve bounded protocol, synchronization/generation and compiler selection; close temporary tooling debt |

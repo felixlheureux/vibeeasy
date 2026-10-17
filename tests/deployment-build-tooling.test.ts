@@ -22,6 +22,7 @@ import {
   collect,
   command,
   materialize,
+  parseInput,
   readBuildMigrations,
   validateAstroConfig,
   validateAstroOutput,
@@ -66,6 +67,32 @@ it("rejects malformed image tooling inputs before running package or build comma
   expect(build.status).not.toBe(0);
   expect(build.stderr).toContain("build_source_rejected");
   expect(build.stdout).toBe("");
+});
+it("accepts the private build wire and rejects bad controls before build effects", () => {
+  const valid = {
+    sha: "a".repeat(40),
+    publicUrl: "https://example.test",
+    deadlineMs: 1,
+    limits: {
+      maxBuildFileBytes: 1,
+      maxBuildArtifactBytes: 2,
+      maxBuildFiles: 3,
+    },
+    migrationLimits: { count: 1, fileBytes: 2, totalBytes: 3 },
+    databaseRequired: false,
+    maxOutputBytes: 1,
+    offline: true,
+  };
+  expect(parseInput({ ...valid, ignored: "wire-extension" })).toEqual(valid);
+  for (const invalid of [
+    { ...valid, sha: "bad" },
+    { ...valid, deadlineMs: 0 },
+    { ...valid, maxOutputBytes: Number.MAX_SAFE_INTEGER + 1 },
+    { ...valid, limits: { ...valid.limits, maxBuildFiles: "3" } },
+    { ...valid, migrationLimits: null },
+    { ...valid, offline: null },
+  ])
+    expect(() => parseInput(invalid)).toThrow("build_runner_rejected");
 });
 it("bounds both tails and the worst-case JSON-escaped frame while draining every byte", async () => {
   const f = fixture();

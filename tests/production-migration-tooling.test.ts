@@ -13,6 +13,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   diagnosticFrame,
   inspectLedger,
+  parseMigrationInput,
   readBundle,
   runOfficialCf,
   validateCompatibility,
@@ -24,6 +25,38 @@ import {
   migrationDiagnostic,
 } from "../apps/platform/src/sandbox/migration-diagnostic.js";
 
+it("dispatches only validated private migration actions", () => {
+  const deadlineMs = Date.now() + 5000;
+  const valid = [
+    {
+      action: "read",
+      sha: "a".repeat(40),
+      limits: { count: 0, fileBytes: 0, totalBytes: 0 },
+      deadlineMs,
+    },
+    { action: "ledger", databaseId: "db", limit: 0, deadlineMs },
+    {
+      action: "apply",
+      databaseId: "db",
+      files: [{ name: "0001.sql", sql: "SELECT 1" }],
+      deadlineMs,
+    },
+  ] as const;
+  for (const input of valid)
+    expect(
+      parseMigrationInput({ ...input, ignored: "wire-extension" }),
+    ).toEqual(input);
+  for (const input of [
+    { ...valid[0], sha: null },
+    { ...valid[0], limits: { count: -1, fileBytes: 0, totalBytes: 0 } },
+    { ...valid[1], limit: 1.5 },
+    { ...valid[1], databaseId: null },
+    { ...valid[2], files: [{ name: "0001.sql", sql: 42 }] },
+    { ...valid[2], deadlineMs: Number.MAX_SAFE_INTEGER + 1 },
+    { action: "unknown", deadlineMs },
+  ])
+    expect(() => parseMigrationInput(input)).toThrow();
+});
 const directories: string[] = [];
 it("preserves SQLite rejection and helper cleanup as separate framed failures", () => {
   const close = DatabaseSync.prototype.close;
@@ -180,6 +213,7 @@ it("emits compatibility evidence from the actual runner child before official ap
     {
       input: JSON.stringify({
         action: "apply",
+        databaseId: providerId,
         files: [{ name: "0001_bad.sql", sql: "SELECT 'SQL_CANARY';" }],
         deadlineMs: Date.now() + 5000,
       }),

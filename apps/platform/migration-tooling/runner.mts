@@ -16,19 +16,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { constants, DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+import {
+  type MigrationFile,
+  type MigrationLimits,
+  migrationInputSchema,
+} from "../image-tooling/build-migration-inputs/input-schema.mts";
 
-// The image has no repository packages. This is the private structural input
-// consumed from the deployment bundle's checked JSON contract.
-interface MigrationFile {
-  name: string;
-  sql: string;
-}
-
-interface Limits {
-  count: number;
-  fileBytes: number;
-  totalBytes: number;
-}
+type Limits = MigrationLimits;
 interface Credentials {
   accountId: string;
   apiToken: string;
@@ -75,34 +69,10 @@ function isFrame(value: unknown): value is DiagnosticFrame {
     (item.signal === null || typeof item.signal === "string")
   );
 }
-function requiredRecord(value: unknown): Record<string, unknown> {
-  const item = record(value);
-  if (!item) failure();
-  return item;
-}
-function requiredString(value: unknown): string {
-  if (typeof value !== "string") failure();
-  return value;
-}
-function requiredInteger(value: unknown): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
-    failure();
-  return value;
-}
-function requiredFiles(value: unknown): MigrationFile[] {
-  if (!Array.isArray(value)) failure();
-  return value.map((entry: unknown) => {
-    const file = requiredRecord(entry);
-    return { name: requiredString(file.name), sql: requiredString(file.sql) };
-  });
-}
-function requiredLimits(value: unknown): Limits {
-  const limits = requiredRecord(value);
-  return {
-    count: requiredInteger(limits.count),
-    fileBytes: requiredInteger(limits.fileBytes),
-    totalBytes: requiredInteger(limits.totalBytes),
-  };
+export function parseMigrationInput(value: unknown) {
+  const parsed = migrationInputSchema.safeParse(value);
+  if (!parsed.success) failure();
+  return parsed.data;
 }
 
 // Private protocol: no SQL, result rows, provider bodies or arbitrary stderr text.
@@ -407,18 +377,17 @@ export function runOfficialCf(
 export function applyMigrations(
   cli: string,
   credentials: Credentials,
-  databaseId: unknown,
+  databaseId: string,
   files: readonly MigrationFile[],
   deadlineMs: number,
 ): void {
   if (files.some((file) => !safeName(file.name) || file.sql.includes("\0")))
     failure();
   validateCompatibility(files);
-  const id = requiredString(databaseId);
   runOfficialCf(
     cli,
     credentials,
-    id,
+    databaseId,
     (directory) => {
       const migrations = join(directory, "migrations");
       mkdirSync(migrations);
@@ -428,7 +397,7 @@ export function applyMigrations(
         "d1",
         "migrations",
         "apply",
-        id,
+        databaseId,
         "--dir",
         migrations,
         "--table",
@@ -486,22 +455,22 @@ if (
 ) {
   let phase = "input";
   try {
-    const input: Record<string, unknown> = requiredRecord(
-      JSON.parse(readFileSync(0, "utf8")),
-    );
+    const raw: unknown = JSON.parse(readFileSync(0, "utf8"));
+    const action = record(raw)?.action;
     phase =
-      input.action === "read"
+      action === "read"
         ? "source"
-        : input.action === "apply" || input.action === "ledger"
+        : action === "apply" || action === "ledger"
           ? "cli"
           : "input";
+    const input = parseMigrationInput(raw);
     let result: unknown;
     if (input.action === "read")
       result = readBundle(
         "/workspace/project",
-        requiredString(input.sha),
-        requiredLimits(input.limits),
-        requiredInteger(input.deadlineMs),
+        input.sha,
+        input.limits,
+        input.deadlineMs,
       );
     else {
       const credentials = {
@@ -513,20 +482,20 @@ if (
         result = inspectLedger(
           cli,
           credentials,
-          requiredString(input.databaseId),
-          requiredInteger(input.limit),
-          requiredInteger(input.deadlineMs),
+          input.databaseId,
+          input.limit,
+          input.deadlineMs,
         );
-      else if (input.action === "apply") {
+      else {
         applyMigrations(
           cli,
           credentials,
           input.databaseId,
-          requiredFiles(input.files),
-          requiredInteger(input.deadlineMs),
+          input.files,
+          input.deadlineMs,
         );
         result = null;
-      } else failure();
+      }
     }
     process.stdout.write(JSON.stringify(result));
   } catch (error) {

@@ -18,25 +18,14 @@ import {
 } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  type BuildInput,
+  buildInputSchema,
+} from "../image-tooling/build-migration-inputs/input-schema.mts";
 import { readBundle } from "../migration-tooling/runner.mts";
 
-type Limits = {
-  maxBuildFileBytes: number;
-  maxBuildArtifactBytes: number;
-  maxBuildFiles: number;
-};
-type MigrationLimits = Parameters<typeof readBundle>[2];
+type Limits = BuildInput["limits"];
 type Profile = "vite-worker-v1" | "astro-cloudflare-v1";
-type BuildInput = {
-  sha: string;
-  publicUrl: string;
-  deadlineMs: number;
-  limits: Limits;
-  migrationLimits: MigrationLimits;
-  databaseRequired: boolean;
-  maxOutputBytes: number;
-  offline: boolean;
-};
 type BuildPayload = {
   version: 1;
   compatibilityDate: string;
@@ -70,16 +59,8 @@ function record(value: unknown): Record<string, unknown> | null {
 function requiredRecord(value: unknown): Record<string, unknown> {
   return record(value) ?? fail();
 }
-function positiveNumber(value: unknown): number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0
-    ? value
-    : fail();
-}
 function requiredString(value: unknown): string {
   return typeof value === "string" ? value : fail();
-}
-function requiredBoolean(value: unknown): boolean {
-  return typeof value === "boolean" ? value : fail();
 }
 function stringArray(value: unknown): value is string[] {
   return (
@@ -87,30 +68,10 @@ function stringArray(value: unknown): value is string[] {
     value.every((item: unknown) => typeof item === "string")
   );
 }
-function parseInput(value: unknown): BuildInput {
-  const item = requiredRecord(value);
-  const limits = requiredRecord(item.limits);
-  const migrationLimits = requiredRecord(item.migrationLimits);
-  const sha = requiredString(item.sha);
-  if (!/^[0-9a-f]{40}$/.test(sha)) fail();
-  return {
-    sha,
-    publicUrl: requiredString(item.publicUrl),
-    databaseRequired: requiredBoolean(item.databaseRequired),
-    offline: requiredBoolean(item.offline),
-    deadlineMs: positiveNumber(item.deadlineMs),
-    maxOutputBytes: positiveNumber(item.maxOutputBytes),
-    limits: {
-      maxBuildFileBytes: positiveNumber(limits.maxBuildFileBytes),
-      maxBuildArtifactBytes: positiveNumber(limits.maxBuildArtifactBytes),
-      maxBuildFiles: positiveNumber(limits.maxBuildFiles),
-    },
-    migrationLimits: {
-      count: positiveNumber(migrationLimits.count),
-      fileBytes: positiveNumber(migrationLimits.fileBytes),
-      totalBytes: positiveNumber(migrationLimits.totalBytes),
-    },
-  };
+export function parseInput(value: unknown): BuildInput {
+  const parsed = buildInputSchema.safeParse(value);
+  if (!parsed.success) fail();
+  return parsed.data;
 }
 // Private diagnostics only: two fixed 8 KiB tails, independent of the kill quota.
 export const BUILD_DIAGNOSTIC_TAIL_BYTES = 8 * 1024;

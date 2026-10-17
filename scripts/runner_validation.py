@@ -37,6 +37,10 @@ CHECKS = {
                   'tests/test-lanes.test.ts'],
     'native-inputs': ['corepack', 'pnpm', '--filter', '@vibeeasy/platform', 'exec', 'vitest', 'run',
                       '--config', 'vitest.sandbox-native.config.ts', 'tests/runtime/native/io.runtime.test.ts'],
+    'native-builds': ['corepack', 'pnpm', '--filter', '@vibeeasy/platform', 'exec', 'vitest', 'run',
+                      '--config', 'vitest.builds-native.config.ts'],
+    'native-migrations': ['corepack', 'pnpm', '--filter', '@vibeeasy/platform', 'exec', 'vitest', 'run',
+                          '--config', 'vitest.migrations-native.config.ts'],
     'semantic-native': ['corepack', 'pnpm', '--filter', '@vibeeasy/platform', 'exec', 'vitest', 'run',
                         '--config', 'vitest.sandbox-native.config.ts', 'tests/runtime/native/io.runtime.test.ts',
                         '-t', 'starts the actual image semantic role'],
@@ -127,7 +131,7 @@ def cases_for(check_id, text):
         return 1
     if check_id == 'complete':
         match = re.search(r'([1-9][0-9]*) successful', text)
-    elif check_id in {'dashboard', 'dashboard-browser', 'lane-test', 'semantic-native', 'native-inputs'}:
+    elif check_id in {'dashboard', 'dashboard-browser', 'lane-test', 'semantic-native', 'native-inputs', 'native-builds', 'native-migrations'}:
         match = re.search(r'([1-9][0-9]*) passed', text)
     else:
         match = re.search(r'Ran ([1-9][0-9]*) tests?', text)
