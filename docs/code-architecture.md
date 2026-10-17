@@ -522,6 +522,16 @@ legacy Project-as-App identifiers/root do not reappear
 
 Do not weaken architecture checks merely because a shortcut is easier.
 
+### Checked JavaScript and TypeScript source
+
+Maintained platform application logic uses checked `.ts`/`.tsx`; standalone image-owned Node ESM helpers use checked `.mts` when executed directly. The filename is not the guarantee: implementation source must belong to an invoked strict compiler program and applicable architecture checks. Handwritten declarations beside our own unchecked JavaScript do not satisfy this contract. Type declarations for external libraries are a different boundary.
+
+Keep container execution simple. With the current Node 24.21.0 image pin, erasable TypeScript can run directly outside node_modules; Node strips types but does not check them or apply tsconfig aliases. Use explicit runtime extensions and type-only imports. A Node-only noEmit program with NodeNext resolution and erasable-syntax checking verifies these helpers separately from Worker code. Do not add a runtime compiler, bundler, generated-JS mirror or new service just to execute them. Recheck actual pins and [official Node constraints](https://nodejs.org/download/release/v24.21.0/docs/api/typescript.html) when implementing.
+
+Small tool-consumed configs, raw runtime fixtures, generated output and vendor files can legitimately remain JavaScript. Explicitly distinguish the existing independent runner/dashboard surface; this platform policy does not authorize its rewrite. Exceptions identify exact paths and purpose, not whole-directory permission to add untyped business/runtime logic. Production import rules must not depend on choosing a particular JS/TS extension.
+
+Enforcement/migration is planned in [531](../tasks/531-enforce-checked-runtime-tooling.md) and [532](../tasks/532-typed-native-process-tooling.md)–[535](../tasks/535-typed-semantic-runtime-tooling.md), not yet implemented by this documentation change. 531 owns source classification and compiler-membership enforcement; 532 introduces the real runtime compiler target and native migration; [533](../tasks/533-typed-migration-tooling.md), [534](../tasks/534-typed-build-and-prefetch-tooling.md) and [535](../tasks/535-typed-semantic-runtime-tooling.md) own migration, build and semantic helpers. Each removes its exact temporary exceptions and declaration mirrors. Existing behavior/acceptance remains authoritative during the sequence; no compatibility wrapper is required.
+
 ## 18. Public-contract manifest
 
 The actual agent tool surface should be serializable into deterministic evidence containing, where relevant:

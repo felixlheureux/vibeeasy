@@ -25,6 +25,7 @@ If instructions or code disagree, resolve the intended contract from their owner
 - REST, MCP, dashboard adapters and Workflow steps reuse one application-service path. Transports handle framing; domain services own authorization and business transitions; narrow provider/runtime capabilities own external mechanisms.
 - Keep public schemas/types in their canonical shared owner. Public DTOs deliberately project internal state; provider/SQL records and credentials never become public resources by convenience.
 - Follow [code-architecture.md](docs/code-architecture.md) for dependency direction, IDs, Principal, capability boundaries and enforcement. Avoid universal provider clients, service locators, generic repositories, BaseService/IoC frameworks and generic module dumping grounds. Direct queries in the owning domain are acceptable.
+- Maintained platform JS/TS logic must use checked TypeScript, including image-owned scripts. Follow the [source/runtime policy](docs/code-architecture.md#checked-javascript-and-typescript-source); a JavaScript implementation with handwritten declarations is not checked source. Keep legitimate configuration, fixture and vendor exceptions explicit.
 - Give each invariant one authoritative state owner and an enforceable concurrency model. Comments and caller discipline are not synchronization. Use database constraints/transactions where their guarantees matter.
 - Never hold a database transaction across provider/network work. Persist intent, perform the external effect, then settle with fresh guards. A request timeout, lease expiry or disconnect does not prove work stopped.
 - Define retry and duplicate-delivery behavior deliberately. Inspect/reconcile uncertain effects before replay; a token or durable Workflow step alone does not establish exactly-once behavior.
@@ -65,6 +66,8 @@ Remove owned debug probes, bypasses, scratch artifacts and temporary configurati
 ## Changes, documentation and delivery
 
 Keep the change tied to its observable outcome. Identify the authoritative path, state/atomic guard, race/retry/unknown-outcome model, trust, bounds and cleanup before coding. Reuse established owners and explicit dependencies. A clean replacement removes obsolete callers, exports, dependencies, configuration, wiring and exclusive instructions/tests; disabled code and compatibility facades do not satisfy an authorized removal. Preserve independently required behavior and evidence.
+
+Before delivery, perform the [design review](docs/task-authoring.md#design-review-evidence) against the actual diff and callers. A simplification must preserve explicit ownership, validation and failure behavior; fewer files or green type checks alone do not establish a better design.
 
 Follow the [documentation impact protocol](docs/README.md#documentation-impact-protocol): update the owner in the same change, link shared rules instead of copying them, and keep proposed behavior separate from current implementation. Current admission belongs only in the queue manifest; completed evidence belongs in the task. Do not turn current domain docs into progress logs.
 

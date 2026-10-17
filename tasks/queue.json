@@ -29,7 +29,38 @@
       ]
     },
     {
-      "title": "3. Reliable workspaces and durable source \u2014 resume after local test performance",
+      "title": "3. Checked runtime tooling and design review \u2014 after 337",
+      "context": "[514](514-backend-simplification-plan.md#checked-tooling-and-design-drift-correction) records the inspected gap and bounded ownership map. Establish extension-independent checks, then migrate each image-owned runtime group to checked TypeScript with direct Node execution, retained failure/ownership proof and deletion of old sources/declaration mirrors. No runtime compiler, generic framework, deployment or moved cloud acceptance. Preserve the accepted local test-performance graph and use focused iteration plus one fresh final gate.",
+      "tasks": [
+        {
+          "file": "tasks/531-enforce-checked-runtime-tooling.md",
+          "summary": "Enforce checked source and extension-independent runtime boundaries.",
+          "hold": null
+        },
+        {
+          "file": "tasks/532-typed-native-process-tooling.md",
+          "summary": "Type native command ownership and supervision; preserve real settlement proof.",
+          "hold": null
+        },
+        {
+          "file": "tasks/533-typed-migration-tooling.md",
+          "summary": "Type the isolated migration runner; remove its declaration mirror.",
+          "hold": null
+        },
+        {
+          "file": "tasks/534-typed-build-and-prefetch-tooling.md",
+          "summary": "Type build/preparation helpers and preserve exact outputs and failures.",
+          "hold": null
+        },
+        {
+          "file": "tasks/535-typed-semantic-runtime-tooling.md",
+          "summary": "Type the semantic bridge and remove the remaining runtime exceptions.",
+          "hold": null
+        }
+      ]
+    },
+    {
+      "title": "4. Reliable workspaces and durable source \u2014 resume after checked tooling",
       "context": "Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.",
       "tasks": [
         {
@@ -175,7 +206,7 @@
       ]
     },
     {
-      "title": "4. Shared backend simplification \u2014 after 504",
+      "title": "5. Shared backend simplification \u2014 after 504",
       "context": "Reuse accepted diagnostics and source/runtime ownership. Keep domain authorization, privacy, retry and external-effect policy at their existing owners; share only equivalent mechanics. 525 retains acceptance of this later backend candidate; local test performance is independent of that hosted gate.",
       "tasks": [
         {
@@ -206,7 +237,7 @@
       ]
     },
     {
-      "title": "5. Native browser acceptance \u2014 after backend acceptance 525",
+      "title": "6. Native browser acceptance \u2014 after backend acceptance 525",
       "context": "[428](428-container-browser-verification-plan.md) retains native tooling/image/auth implementation evidence. [505](505-hosted-preview-removal-plan.md) supersedes the human-preview portion of 435/434; completed evidence is not retroactively changed.\n\n\nHosted-preview code is removed by 506\u2013512 and 513 retired the exact development preview resources; its retained-product acceptance remains suspended. Agents verify locally through optional container Playwright/Chromium; humans review confirmed Live releases. A run shared with 513/470/490/504 is usable only for an identical candidate and exact assertion; none substitutes for 434's separate host evidence. Do not restart admitted operations or repeat settled cleanup because the queue moved.",
       "tasks": [
         {
@@ -217,7 +248,7 @@
       ]
     },
     {
-      "title": "6. Cloud E2E performance \u2014 immediately after 434",
+      "title": "7. Cloud E2E performance \u2014 immediately after 434",
       "context": "Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. Start 339 when 434 is accepted; execute 341\u2013344 in order, then 345. Local performance acceptance 337 does not satisfy the separate hosted proof in 345.",
       "tasks": [
         {

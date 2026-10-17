@@ -121,6 +121,20 @@ Lockfile/source baseline: pg 8.23.0, @types/pg 8.23.1, Drizzle 0.45.3, Better Au
 
 [The queue](README.md) alone owns the combined execution sequence. The maps here identify scope, dependency and acceptance owners; they do not reopen completed work, advance past a gate or override a human hold.
 
+## Checked tooling and design-drift correction
+
+The 2026-10-17 source review found a concrete enforcement gap: the common architecture source filter recognizes only `.ts`/`.js`, and substantial image-owned `.mjs` implementations are outside the current compiler programs. Several expose handwritten `.d.mts` interfaces that do not check their implementation. This demonstrates unchecked-source and extension-discovery debt; it does not establish that every recent backend change is defective.
+
+| Owner | Bounded outcome / retained boundary |
+| --- | --- |
+| [531](531-enforce-checked-runtime-tooling.md) | Enforce source classification/import rules and real compiler membership; exact temporary migration exceptions |
+| [532](532-typed-native-process-tooling.md) | One checked native process tree; preserve root/guest isolation, command receipts, settlement and current ProjectSandbox ownership |
+| [533](533-typed-migration-tooling.md) | One checked migration runner; preserve real authorizer, official CLI, immutable inputs and diagnostics |
+| [534](534-typed-build-and-prefetch-tooling.md) | Checked build/preparation helpers; preserve exact inputs, artifacts and one migration bundle reader |
+| [535](535-typed-semantic-runtime-tooling.md) | Checked retained semantic bridge; preserve bounded protocol, synchronization/generation and compiler selection; close temporary tooling debt |
+
+Each migration includes the [design review](../docs/task-authoring.md#design-review-evidence) of actual callers, state/policy owners, unknown-input validation, failure/cleanup and dead paths. Fix required coupled defects, not just extensions; do not invent a universal process/build/LSP/error framework. These tasks reuse the existing test fixtures and final gate. 517/518 retain later cross-domain mechanics, 482 retains saved-source build input, and current rollout/cloud owners and holds remain unchanged. The [queue manifest](queue.json) alone owns order.
+
 ## Removal and assessment coverage
 
 | Assessment concern | Decision / owning tasks |
@@ -140,7 +154,7 @@ Lockfile/source baseline: pg 8.23.0, @types/pg 8.23.1, Drizzle 0.45.3, Better Au
 | O03, config/resources | 491/503/492/489; 516 removes archive state, no new compatibility flags |
 | O04, release resource lifecycle | 524 inventory; future proper deletion remains separately authorized |
 | O05, performance | Local 324–337 uses the current baseline independently of later hosted acceptance; cloud 339–345 retains its queue slot and scope. No weaker assertions or arbitrary target |
-| O06, maintainability/docs | Every child reconciles its owning docs; this parent links common decisions once |
+| O06, maintainability/docs | 531–535 close checked-tooling gaps and review the changed boundaries; every child reconciles its owning docs; this parent links common decisions once |
 
 Closure evidence must map removed coordinator/maintenance, generic effect fencing, dev DB snapshots, archive/Git durability, Project archival and custom DB client to the retained behavior/proof owner. Record any justified independent mechanism that remains. Small pure policy modules are acceptable; relocated duplication and a large mode-driven manager are not completion.
 

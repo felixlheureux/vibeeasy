@@ -96,6 +96,20 @@ Fix defects introduced by this task and necessary coupled gaps. Independent clea
 
 Acceptance/audit tasks route discovered defects to small owning implementation tasks, preserve failure evidence and rerun affected acceptance. They do not authorize broad product rewrites.
 
+## Design review evidence
+
+For newly authored or assigned code tasks, identify the actual caller → policy/state owner → external mechanism, and the runtime entry point and compiler/check that covers each changed implementation. Existing code is evidence to inspect, not automatic permission to copy its pattern. Apply the [source/runtime policy](code-architecture.md#checked-javascript-and-typescript-source).
+
+After implementation, review the actual diff and affected callers as a distinct pass before the final gate. Record a concise conclusion with concrete paths and proof, covering applicable risks:
+
+- One owner for each state transition, retry decision and contract; no second manager, duplicated schema, transport-local business path or generic framework introduced for a single caller.
+- Runtime validation of untrusted input, explicit bounds/config ownership, and real unknown/failure/cleanup behavior; no unchecked JSON cast, broad suppression, swallowed error or success-shaped fallback added to make checks pass.
+- Deleted obsolete implementation and coupled wiring; unchanged security/concurrency boundaries and meaningful failure assertions mapped to their retained owners.
+
+For simplification tasks, name what becomes simpler and what is removed. Do not treat shorter code, fewer files, relocation behind wrappers or TypeScript conversion alone as design evidence. Resolve defects introduced by the change and coupled gaps required for its outcome. Independent findings need a concrete scope/owner and evidence; they do not authorize a general rewrite or let required work escape into follow-ups.
+
+This is an implementer's review step, not an extra human/model approval workflow or a requirement to invent new tests for unchanged mechanisms. Automated checks enforce objective rules; they cannot certify good design. Preserve already-admitted tasks and completed evidence under the adoption rules.
+
 ## Complete removal and documentation
 
 A clean replacement deletes obsolete owned code and actual callers/exports, dependencies, config, generated types, deployment wiring, exclusive tests and feature instructions. Flags, disabled code, compatibility facades and obsolete feature archives do not satisfy removal.

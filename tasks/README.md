@@ -20,7 +20,19 @@ Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the curren
 | [336](336-measured-validation-concurrency-policy.md) | Measure one safe concurrency candidate or retain current policy. | — |
 | [337](337-test-performance-and-coverage-preservation-acceptance.md) | Accept preserved local coverage/isolation and measured performance; return to the workspace queue. | — |
 
-## 3. Reliable workspaces and durable source — resume after local test performance
+## 3. Checked runtime tooling and design review — after 337
+
+[514](514-backend-simplification-plan.md#checked-tooling-and-design-drift-correction) records the inspected gap and bounded ownership map. Establish extension-independent checks, then migrate each image-owned runtime group to checked TypeScript with direct Node execution, retained failure/ownership proof and deletion of old sources/declaration mirrors. No runtime compiler, generic framework, deployment or moved cloud acceptance. Preserve the accepted local test-performance graph and use focused iteration plus one fresh final gate.
+
+| Task | Outcome | Human hold |
+| --- | --- | --- |
+| [531](531-enforce-checked-runtime-tooling.md) | Enforce checked source and extension-independent runtime boundaries. | — |
+| [532](532-typed-native-process-tooling.md) | Type native command ownership and supervision; preserve real settlement proof. | — |
+| [533](533-typed-migration-tooling.md) | Type the isolated migration runner; remove its declaration mirror. | — |
+| [534](534-typed-build-and-prefetch-tooling.md) | Type build/preparation helpers and preserve exact outputs and failures. | — |
+| [535](535-typed-semantic-runtime-tooling.md) | Type the semantic bridge and remove the remaining runtime exceptions. | — |
+
+## 4. Reliable workspaces and durable source — resume after checked tooling
 
 Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.
 
@@ -55,7 +67,7 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 | [490](490-source-autosave-hosted-acceptance.md) | Fresh durability and exact-source release acceptance | — |
 | [504](504-workspace-reliability-hosted-acceptance.md) | Continued development after execution/runtime failures | — |
 
-## 4. Shared backend simplification — after 504
+## 5. Shared backend simplification — after 504
 
 Reuse accepted diagnostics and source/runtime ownership. Keep domain authorization, privacy, retry and external-effect policy at their existing owners; share only equivalent mechanics. 525 retains acceptance of this later backend candidate; local test performance is independent of that hosted gate.
 
@@ -67,7 +79,7 @@ Reuse accepted diagnostics and source/runtime ownership. Keep domain authorizati
 | [524](524-project-resource-ownership-inventory.md) | Read-only resource/reference inventory for future deletion | — |
 | [525](525-backend-simplification-acceptance.md) | Final integrated backend acceptance | — |
 
-## 5. Native browser acceptance — after backend acceptance 525
+## 6. Native browser acceptance — after backend acceptance 525
 
 [428](428-container-browser-verification-plan.md) retains native tooling/image/auth implementation evidence. [505](505-hosted-preview-removal-plan.md) supersedes the human-preview portion of 435/434; completed evidence is not retroactively changed.
 
@@ -78,7 +90,7 @@ Hosted-preview code is removed by 506–512 and 513 retired the exact developmen
 | --- | --- | --- |
 | [434](434-container-browser-hosted-acceptance.md) | Finish remaining native browser/App/Basic and named-host image acceptance. Preserve failed evidence and the recorded human deferral of its assistant-host check. | — |
 
-## 6. Cloud E2E performance — immediately after 434
+## 7. Cloud E2E performance — immediately after 434
 
 Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. Start 339 when 434 is accepted; execute 341–344 in order, then 345. Local performance acceptance 337 does not satisfy the separate hosted proof in 345.
 

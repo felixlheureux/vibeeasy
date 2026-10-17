@@ -46,6 +46,7 @@ State task-specific answers, not a copied repository-wide checklist:
 | Trust and bounds | {{TASK_AUTHORIZATION_UNTRUSTED_DATA_LIMITS_CLEANUP}} |
 | Contracts / UI / configuration | {{TASK_APPLICABLE_RULE_OWNER_PROOF}} |
 | External mechanism | {{TASK_PIN_OFFICIAL_SOURCE_CONSEQUENCE_OR_NOT_APPLICABLE}} |
+| Runtime / checked source | {{TASK_EXECUTION_ENTRY_COMPILER_PROGRAM_AND_APPLICABLE_SOURCE_POLICY_OR_NOT_APPLICABLE}} |
 
 Delete inapplicable rows. Use the [engineering applicability guide](../docs/task-authoring.md#applicable-engineering-contracts); do not create code/tests merely to fill a row. Separate product invariants from suggested mechanisms.
 
@@ -78,6 +79,8 @@ Change {{TASK_EXISTING_OWNER}} to establish {{TASK_INVARIANT}}; migrate actual c
 {{TASK_IMPLEMENTATION_AND_FOCUSED_CHECK}}
 
 Use at most three milestones. Fix a failing focused gate before moving on, except for a migration sequence specified before implementation. After each milestone, compare the diff and remaining work with the goal/criteria; remove scope drift. Adapt stale mechanics while preserving the authorized outcome and hard invariants.
+
+Before the final gate, review the actual diff and affected callers using [design-review evidence](../docs/task-authoring.md#design-review-evidence). Record concrete ownership, validation/failure and removal conclusions. For simplification, explain what becomes simpler; renaming files or passing types alone is insufficient. Resolve coupled defects within this outcome without adding a new approval step.
 
 ## Removal and documentation
 
@@ -115,6 +118,7 @@ Keep evidence concise and reproducible, not a transcript. Fill this during execu
 - Starting state: branch / base revision / predecessor / unrelated changes.
 - Implemented: AC → behavior and authoritative owner.
 - Decisions: resolved choices, evidence, applicable config/trust/race rules and material deviations.
+- Design review: actual caller/owner and runtime/compiler map; changed validation, failure and cleanup branches; removed duplication; concrete proof and resolved deviations.
 - Research: exact pin / official source / consequence, or why inapplicable.
 - Verification: command / discovered cases / candidate / result; separate named external obligations.
 - Removal and docs: deleted owners, retained assertions, updated contracts.
