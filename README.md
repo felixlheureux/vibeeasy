@@ -1,79 +1,25 @@
-# VibeEasy Platform
+# VibeEasy
 
-VibeEasy is an agent-first application development platform. Users and agents work with **Projects**; each Project owns managed source, a development workspace, local application/runtime state, checkpoints, deployments, and related provider resources. The software produced by a Project is the generated/customer **application**.
+I planned and designed VibeEasy, then used AI coding agents to help build it. I wanted to see what it would take for an agent to build, test, and ship a web application from a managed workspace. I'm keeping the code here as a portfolio demo of the platform and the way I developed it.
 
-Canonical terminology is defined in [`docs/project-vocabulary.md`](docs/project-vocabulary.md):
+## What I built
 
-```text
-Project = VibeEasy-owned resource
-application/app = executable/generated software
-Project development source root = /workspace/project
-```
+Users bring their own AI assistant and connect it over Model Context Protocol (MCP). From there, the assistant can create a Project from a starter, edit its source, run tests, and use Playwright to check the app in a browser. The dashboard gives the Project owner a view of the source, workspace state, and release history. [Agent interface](docs/agent-interface.md) · [Control panel](apps/control-panel/)
 
-## Repository
+The platform is a TypeScript monorepo. Hono serves the REST API, Better Auth handles user sessions, and PostgreSQL tracks Project ownership and release state. Cloudflare Sandboxes run development workloads, and R2 stores checkpoint source. A checkpoint queues a release from saved source. The release workflow builds and health-checks a candidate before activation, so a failed release leaves the previous version serving. A separate Worker routes live traffic to the active release. [Architecture](docs/architecture.md) · [Platform code](apps/platform/)
 
-| Path | Purpose |
-| --- | --- |
-| `apps/auth` | Better Auth human identity/session + Cloudflare MCP OAuth authorization server |
-| `apps/platform` | Hono REST/MCP resource server, Projects, headless IDE, R2 source durability, Sandbox runtime adapters, deployments |
-| `apps/dispatch` | Production hostname routing to Workers for Platforms user Workers |
-| `packages/db` | PostgreSQL/Drizzle schema and migrations |
-| `packages/contracts` | Canonical public IDs, schemas, errors, and shared production naming |
-| `templates/app` | Canonical App authoring source; immutable App v1 is the new Project default |
-| `infra` | OpenTofu for long-lived Neon and Cloudflare resources |
-| `docs` | Active architecture and operational documentation |
-| `tasks` | Scoped execution queue for unfinished work |
-| `discussions` | Preserved project discussions and notes; non-authoritative |
+## How I used AI to develop it
 
-The Platform Worker owns Project development operations through the headless-IDE boundary. DirectoryBackup stores each Project's immutable checkpoint source in R2, paired with a D1 snapshot by PostgreSQL. The mutable development checkout is rooted at `/workspace/project` with local Git on `vibeeasy/dev` and no required remote. Production builds consume exact durable source revisions. Production routing resolves a canonical `prj_...` Project ID from the hostname and uses the canonical KV route to dispatch to the exact immutable deployment candidate.
+I set the product direction and architecture, broke the work into scoped tasks, and wrote acceptance criteria before handing work to an agent. The repository has an engineering contract, domain docs that own specific decisions, and a queue that records prerequisites and human holds. That gave each agent run the same starting point and made it possible to pick up the work in a fresh session. [Engineering contract](AGENTS.md) · [Task template](tasks/TEMPLATE.md) · [Task queue](tasks/README.md)
 
-See [architecture](docs/architecture.md), [Project vocabulary](docs/project-vocabulary.md), and [infrastructure ownership](docs/platform-infrastructure.md).
+I wanted evidence that changes worked. The workflow starts with focused checks while debugging, then runs the required checks against the completed change. PostgreSQL integration tests use a real database, and checks against hosted providers have their own acceptance criteria. The task records distinguish local verification, Git delivery, and deployment. [Debugging](docs/debugging.md) · [Testing](docs/testing.md) · [Task authoring](docs/task-authoring.md)
 
-New Projects default to retained App v1 with Better Auth Accounts and user-owned
-Notes. Ordinary signup is application-owned; Working and Live users and sessions
-are separate from each other and from VibeEasy login. Explicit `basic` selection
-provides a lightweight interactive React/Vite/Hono starter without database or
-authentication. Explicit `website` selects the static-first Astro starter and
-`game` selects the Phaser collect/dodge starter, also without database or Accounts.
-Shared persistence can be added later through Project database
-enablement and the included source integration guide.
+I applied the same thinking to the agents using VibeEasy. The server checks Project access before handing work to a sandbox. File edits require an exact match, command output is bounded, and an agent can inspect an existing execution before deciding whether to retry. Those rules live in the platform as well as in its instructions. [Source editing contract](docs/agent-interface.md#9-source-editing-contract)
 
-## Agent onboarding
+## What came next
 
-Read [AGENTS.md](AGENTS.md), then follow the [documentation boot sequence](docs/README.md#90-second-agent-boot-sequence). It selects the assigned task, relevant domain owners and current code/tests. Historical migration/design material is not an implementation contract.
+Running the development workflow on VibeEasy led me to build Outpost. It’s a self-hosted control panel for supervising Codex on my own Linux host. It brings the GitHub Issues queue, live run controls, validation, and Git delivery receipts into one place. [Outpost](https://github.com/felixlheureux/outpost)
 
-## Current work
+## Explore the code
 
-[tasks/README.md](tasks/README.md) is the only execution queue and current admission record. The [backend simplification plan](tasks/514-backend-simplification-plan.md) links the approved runtime/source/database redesign and its acceptance owners. Plans describe future changes; [architecture.md](docs/architecture.md) describes the current implementation. Git publication, local acceptance and cloud rollout remain separate facts.
-
-## Debugging and validation cadence
-
-Coding agents follow [evidence-driven debugging](docs/debugging.md): isolate the first failing boundary, test a falsifiable hypothesis with a focused real reproducer, then affected checks and final full acceptance. Full cloud acceptance is not the default experiment after each edit. Existing local/cloud performance workstreams remain independent.
-
-## Local development
-
-Use Node.js 24 LTS (24.21.0), Corepack, and pnpm 12.5.1. Docker is required for PostgreSQL integration tests and Sandbox-image builds.
-
-```bash
-corepack pnpm install --frozen-lockfile
-corepack pnpm check
-corepack pnpm --filter vibeeasy-app check
-```
-
-For local Worker development, start PostgreSQL and apply migrations:
-
-```bash
-corepack pnpm db:up
-DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corepack pnpm db:migrate
-```
-
-Tests create their own database container.
-
-The Auth Worker owns `BETTER_AUTH_SECRET` and human/OAuth auth behavior. The Platform Worker does **not** hold that secret; it validates human sessions through the Auth Worker boundary. Local Worker secrets live in the respective ignored `apps/auth/.dev.vars` and `apps/platform/.dev.vars` files.
-
-Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to the local PostgreSQL URL, then run the documented Auth/Platform local commands. Deployment config requires `VIBEEASY_HYPERDRIVE_ID` from OpenTofu.
-
-Dispatch config requires `VIBEEASY_DISPATCH_NAMESPACE` from OpenTofu and `VIBEEASY_APPS_DOMAIN`. Live hosts use the reversible DNS-safe label `prj-<Project payload>` under `apps.vibeeasy.dev` in development/test, `apps.localhost` locally, and `apps.vibeeasy.com` in production configuration. Development traffic routes directly to Dispatch; strict KV route JSON selects the exact immutable deployment candidate. Public Project IDs remain `prj_<payload>`. Production-zone rollout is separate.
-
-
-[Local development](docs/local-development.md) has the `pnpm dev`, local PostgreSQL, and log-viewing setup details. The current unfinished work is tracked only in the [`tasks/` queue](tasks/README.md); architecture docs intentionally do not duplicate phase/progress status.
+Start with the [documentation map](docs/README.md) for the design and implementation, or see [local development](docs/local-development.md) for setup and test commands. A full hosted setup uses Cloudflare and PostgreSQL infrastructure. The local verification suite runs without live SaaS credentials.
